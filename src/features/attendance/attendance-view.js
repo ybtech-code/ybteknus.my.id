@@ -65,7 +65,8 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
       <div class="gps-status"><div class="gps-orb">GPS</div><div><strong>Location check</strong><span>Pastikan izin lokasi browser aktif.</span></div></div>
       <div class="attendance-action-grid"><button class="primary-button" data-attendance-type="check-in">Check-in <span>→</span></button><button class="secondary-button" data-attendance-type="check-out">Check-out <span>→</span></button></div>
       <div class="attendance-report-actions"><button class="text-button" data-attendance-daily-report>Buka laporan harian</button></div>
-      <label class="attendance-reason"><span>Keterangan (wajib jika di luar jadwal)</span><textarea data-attendance-reason rows="2" placeholder="Contoh: Membantu persiapan event pelanggan"></textarea></label>
+      <label class="attendance-offsite"><input type="checkbox" data-attendance-offsite /> Saya absen di luar lokasi</label>
+      <label class="attendance-reason"><span>Keterangan (wajib jika di luar jadwal atau lokasi)</span><textarea data-attendance-reason rows="2" placeholder="Contoh: Membantu persiapan event pelanggan"></textarea></label>
       <p class="attendance-notice" hidden></p>
       <p class="attendance-result" role="status">Belum ada aktivitas hari ini.</p><p class="attendance-error" role="alert"></p>
     </section>
@@ -77,7 +78,9 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
   const result = overlay.querySelector(".attendance-result");
   const notice = overlay.querySelector(".attendance-notice");
   const reasonInput = overlay.querySelector("[data-attendance-reason]");
+  const offsiteInput = overlay.querySelector("[data-attendance-offsite]");
   let unscheduledCheckIn = false;
+  let offsitePendingNotice = false;
   const refreshAttendanceState = async () => {
     if (!businessId) {
       attendanceButtons.forEach((button) => { button.disabled = true; });
@@ -91,10 +94,15 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
       ]);
       const reportReady = isDailyReportReady(dailyReport?.status);
       unscheduledCheckIn = dailyAttendance.checkIn?.scheduleStatus === "unscheduled";
-      notice.hidden = !unscheduledCheckIn;
-      notice.textContent = dailyAttendance.checkIn?.reviewStatus === "pending"
-        ? "Absen di luar jadwal. Pengajuan lembur otomatis menunggu konfirmasi Owner/Admin."
-        : "Tidak ada jadwal hari ini. Absen akan dicatat sebagai di luar jadwal dan perlu konfirmasi.";
+      if (offsitePendingNotice) {
+        notice.hidden = false;
+        notice.textContent = "Absen di luar lokasi tercatat. Menunggu konfirmasi Owner/Admin.";
+      } else {
+        notice.hidden = !unscheduledCheckIn;
+        notice.textContent = dailyAttendance.checkIn?.reviewStatus === "pending"
+          ? "Absen di luar jadwal. Pengajuan lembur otomatis menunggu konfirmasi Owner/Admin."
+          : "Tidak ada jadwal hari ini. Absen akan dicatat sebagai di luar jadwal dan perlu konfirmasi.";
+      }
       if (!reasonInput.value && dailyAttendance.checkIn?.reason) reasonInput.value = dailyAttendance.checkIn.reason;
       const checkInButton = overlay.querySelector('[data-attendance-type="check-in"]');
       const checkOutButton = overlay.querySelector('[data-attendance-type="check-out"]');
@@ -115,6 +123,11 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
     error.textContent = "";
     if (!businessId) { error.textContent = "Akun Anda belum memiliki bisnis aktif."; return; }
     const reason = reasonInput.value.trim();
+    const offsite = Boolean(offsiteInput?.checked);
+    if (offsite && !reason) {
+      error.textContent = "Isi keterangan untuk absen di luar lokasi.";
+      return;
+    }
     if (type === "check-out" && unscheduledCheckIn && !reason) {
       error.textContent = "Isi keterangan untuk absen di luar jadwal.";
       return;
@@ -122,7 +135,7 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
     const restoreButtons = [...attendanceButtons].map((item) => setBusy(item, item === button ? "Memproses absensi..." : "Menunggu..."));
     result.textContent = `${type === "check-in" ? "Check-in" : "Check-out"}: mencari lokasi dan menyimpan data...`;
     try {
-      const attendance = await recordGpsAttendance({ userId: profile.uid, organizationId: profile.organizationId, businessId, type, reason });
+      const attendance = await recordGpsAttendance({ userId: profile.uid, organizationId: profile.organizationId, businessId, type, reason, offsite });
       const overtimeNote = attendance.autoOvertime
         ? ` Pengajuan lembur otomatis (${attendance.autoOvertime.durationMinutes} menit) dibuat dan menunggu konfirmasi.`
         : "";
@@ -134,6 +147,11 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
         notice.textContent = type === "check-in"
           ? "Tidak ada jadwal hari ini. Absen akan dicatat sebagai di luar jadwal dan perlu konfirmasi."
           : "Absen di luar jadwal. Pengajuan lembur otomatis menunggu konfirmasi Owner/Admin.";
+      }
+      if (attendance.autoOffsite) {
+        offsitePendingNotice = true;
+        notice.hidden = false;
+        notice.textContent = "Absen di luar lokasi tercatat. Menunggu konfirmasi Owner/Admin.";
       }
     } catch (attendanceError) {
       error.textContent = attendanceError.message;

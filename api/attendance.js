@@ -16,6 +16,10 @@ function overtimeRequestId(uid, workDate) {
   return `autoOT_${uid}_${workDate}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
+function offsiteRequestId(uid, workDate) {
+  return `autoOffsite_${uid}_${workDate}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
 async function listOvertimeApprovers(db, actor, businessId) {
   const snapshot = await db.collection("users").where("organizationId", "==", actor.organizationId).get();
   return snapshot.docs.filter((doc) => {
@@ -25,6 +29,18 @@ async function listOvertimeApprovers(db, actor, businessId) {
     if (user.role !== "admin") return false;
     if (businessId && !(user.businessIds || []).includes(businessId)) return false;
     return (user.permissions || []).includes("manageOvertime");
+  }).map((doc) => doc.id);
+}
+
+async function listOffsiteApprovers(db, actor, businessId) {
+  const snapshot = await db.collection("users").where("organizationId", "==", actor.organizationId).get();
+  return snapshot.docs.filter((doc) => {
+    const user = doc.data();
+    if (user.status !== "active") return false;
+    if (user.role === "owner") return true;
+    if (user.role !== "admin") return false;
+    if (businessId && !(user.businessIds || []).includes(businessId)) return false;
+    return (user.permissions || []).includes("approveLeave");
   }).map((doc) => doc.id);
 }
 
@@ -40,6 +56,7 @@ export default async function handler(req, res) {
   const businessId = String(body.businessId || "").trim();
   const type = body.type === "check-in" || body.type === "check-out" ? body.type : null;
   const reason = String(body.reason || "").trim().slice(0, 500);
+  const offsite = body.offsite === true;
   const latitude = Number(body.latitude);
   const longitude = Number(body.longitude);
   const accuracy = Number(body.accuracy);
@@ -49,6 +66,7 @@ export default async function handler(req, res) {
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || accuracy < 0) {
     return fail(res, 400, "Koordinat atau akurasi tidak valid.");
   }
+  if (offsite && !reason) return fail(res, 400, "Keterangan wajib untuk absen di luar lokasi.");
   if (!(actor.businessIds || []).includes(businessId)) return fail(res, 403, "Bisnis di luar jangkauan.");
 
   const db = getFirestore(getAdminApp());
@@ -66,21 +84,25 @@ export default async function handler(req, res) {
   const radiusMeters = Number(business.location.radiusMeters) || 100;
   const locationStatus = getLocationStatus({ distanceMeters, radiusMeters, accuracy });
   let offsiteRequestId = null;
+  let offsitePending = false;
   if (locationStatus !== "valid") {
     const requests = await db.collection("requests").where("userId", "==", actor.uid).get();
-    const offsite = requests.docs.map((doc) => ({ id: doc.id, ...doc.data() })).find((request) => {
+    const approvedOffsite = requests.docs.map((doc) => ({ id: doc.id, ...doc.data() })).find((request) => {
       if (request.type !== "offsite" || request.status !== "approved" || request.businessId !== businessId) return false;
       if (request.startDate && attendanceDate < request.startDate) return false;
       if (request.endDate && attendanceDate > request.endDate) return false;
       const actions = request.allowedActions || [];
       return !actions.length || actions.includes(type) || actions.includes("both");
     });
-    if (!offsite) {
+    if (approvedOffsite) {
+      offsiteRequestId = approvedOffsite.id;
+    } else if (offsite && locationStatus === "outside-radius") {
+      offsitePending = true;
+    } else {
       return fail(res, 403, locationStatus === "low-accuracy"
         ? `Akurasi GPS terlalu rendah (${Math.round(accuracy)}m).`
         : `Anda berada ${Math.round(distanceMeters)}m dari lokasi absensi. Batasnya ${radiusMeters}m.`);
     }
-    offsiteRequestId = offsite.id;
   }
 
   const attendanceQuery = await db.collection("attendance").where("userId", "==", actor.uid).get();
@@ -133,8 +155,10 @@ export default async function handler(req, res) {
     longitude,
     accuracyMeters: Math.round(accuracy),
     distanceMeters: Math.round(distanceMeters),
-    locationStatus: offsiteRequestId ? "offsite-approved" : locationStatus,
+    locationStatus: offsiteRequestId ? "offsite-approved" : offsitePending ? "offsite-pending" : locationStatus,
     offsiteRequestId,
+    offsiteReason: offsitePending ? reason : null,
+    offsiteReviewStatus: offsiteRequestId ? "approved" : offsitePending ? "pending" : "none",
     attendanceDate,
     workDate,
     recordedTime,
@@ -157,6 +181,63 @@ export default async function handler(req, res) {
   const batch = db.batch();
   const attendanceRef = db.collection("attendance").doc();
   let autoOvertime = null;
+  let autoOffsite = null;
+
+  if (offsitePending) {
+    const requestRef = db.collection("requests").doc(offsiteRequestId(actor.uid, workDate));
+    const existing = await requestRef.get();
+    const existingData = existing.exists ? existing.data() : {};
+    const attendanceIds = [...(existingData.attendanceIds || []), attendanceRef.id];
+    if (!existing.exists) {
+      batch.set(requestRef, {
+        userId: actor.uid,
+        organizationId: actor.organizationId,
+        businessId,
+        type: "offsite",
+        source: "auto",
+        workDate,
+        startDate: workDate,
+        endDate: workDate,
+        allowedActions: ["check-in", "check-out"],
+        attendanceIds,
+        reason: effectiveReason || "Absen di luar lokasi",
+        distanceMeters: Math.round(distanceMeters),
+        locationStatus: "offsite-pending",
+        status: "pending",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    } else {
+      batch.update(requestRef, {
+        attendanceIds,
+        distanceMeters: Math.round(distanceMeters),
+        status: "pending",
+        reviewedBy: null,
+        reviewedAt: null,
+        reviewNote: "",
+        updatedAt: nowIso,
+      });
+    }
+    const approvers = await listOffsiteApprovers(db, actor, businessId);
+    approvers.forEach((userId) => {
+      batch.set(db.collection("notifications").doc(`offsite_${requestRef.id}_${userId}`), {
+        userId,
+        organizationId: actor.organizationId,
+        businessId,
+        type: "request_submitted",
+        title: "Pengajuan absen luar lokasi",
+        body: `${actor.displayName || actor.email || "Karyawan"} • ${workDate} • ${Math.round(distanceMeters)}m dari kantor`,
+        targetType: "request",
+        targetId: requestRef.id,
+        actorId: actor.uid,
+        actorName: actor.displayName || actor.email || "",
+        read: false,
+        createdAt: nowIso,
+      });
+    });
+    autoOffsite = { requestId: requestRef.id, workDate, approvers: approvers.length, reused: existing.exists };
+    record.offsiteRequestId = requestRef.id;
+  }
 
   if (type === "check-out" && scheduleStatus === "unscheduled") {
     const requestId = overtimeRequestId(actor.uid, workDate);
@@ -241,7 +322,7 @@ export default async function handler(req, res) {
     action: "attendance_recorded",
     targetType: "attendance",
     targetId: attendanceRef.id,
-    metadata: { type, attendanceDate, recordedTime, locationStatus: record.locationStatus, scheduleStatus, workDate, overtimeRequestId: record.overtimeRequestId },
+    metadata: { type, attendanceDate, recordedTime, locationStatus: record.locationStatus, offsiteReviewStatus: record.offsiteReviewStatus, scheduleStatus, workDate, overtimeRequestId: record.overtimeRequestId, offsiteRequestId: record.offsiteRequestId },
     timestamp: nowIso,
   });
   if (autoOvertime && record.overtimeRequestId) {
@@ -258,7 +339,21 @@ export default async function handler(req, res) {
       timestamp: nowIso,
     });
   }
+  if (autoOffsite && !autoOffsite.reused) {
+    batch.set(db.collection("auditLogs").doc(), {
+      actorId: actor.uid,
+      actorName: actor.displayName || actor.email || "",
+      actorRole: "employee",
+      organizationId: actor.organizationId,
+      businessId,
+      action: "offsite_auto_created",
+      targetType: "request",
+      targetId: autoOffsite.requestId,
+      metadata: { workDate, distanceMeters: Math.round(distanceMeters), approvers: autoOffsite.approvers },
+      timestamp: nowIso,
+    });
+  }
   await batch.commit();
 
-  return sendJson(res, 200, { id: attendanceRef.id, ...record, autoOvertime });
+  return sendJson(res, 200, { id: attendanceRef.id, ...record, autoOvertime, autoOffsite });
 }

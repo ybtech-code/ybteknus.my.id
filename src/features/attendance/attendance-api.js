@@ -14,8 +14,8 @@ async function post(endpoint, payload) {
   return data;
 }
 
-export function submitAttendance({ businessId, type, latitude, longitude, accuracy, reason }) {
-  return post("/api/attendance", { businessId, type, latitude, longitude, accuracy, reason });
+export function submitAttendance({ businessId, type, latitude, longitude, accuracy, reason, offsite = false }) {
+  return post("/api/attendance", { businessId, type, latitude, longitude, accuracy, reason, offsite });
 }
 
 export function submitAttendanceCorrection(payload) {
@@ -24,4 +24,8 @@ export function submitAttendanceCorrection(payload) {
 
 export function submitAttendanceReview({ requestId, status, reviewNote }) {
   return post("/api/attendance-correction", { action: "review-offschedule", requestId, status, reviewNote });
+}
+
+export function submitOffsiteReview({ requestId, status, reviewNote }) {
+  return post("/api/attendance-correction", { action: "review-offsite", requestId, status, reviewNote });
 }

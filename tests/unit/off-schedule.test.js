@@ -73,5 +73,46 @@ describe("off-schedule attendance flow", () => {
   it("registers the new audit actions", () => {
     expect(auditLog).toContain("offschedule_overtime_auto_created");
     expect(auditLog).toContain("offschedule_reviewed");
+    expect(auditLog).toContain("offsite_auto_created");
+    expect(auditLog).toContain("offsite_reviewed");
+  });
+});
+
+describe("offsite attendance flow", () => {
+  it("requires a reason and sends the offsite flag from the attendance modal", () => {
+    expect(attendanceView).toContain("data-attendance-offsite");
+    expect(attendanceView).toContain("Isi keterangan untuk absen di luar lokasi.");
+    expect(attendanceView).toContain("attendance.autoOffsite");
+    expect(attendanceClientApi).toContain("offsite = false");
+    expect(attendanceClientApi).toContain("submitOffsiteReview");
+  });
+
+  it("records outside-radius attendance as pending with an auto request", () => {
+    expect(attendanceApi).toContain("const offsite = body.offsite === true");
+    expect(attendanceApi).toContain("Keterangan wajib untuk absen di luar lokasi.");
+    expect(attendanceApi).toContain("offsitePending = true");
+    expect(attendanceApi).toContain('offsiteReviewStatus: offsiteRequestId ? "approved" : offsitePending ? "pending" : "none"');
+    expect(attendanceApi).toContain('type: "offsite"');
+    expect(attendanceApi).toContain('source: "auto"');
+    expect(attendanceApi).toContain('allowedActions: ["check-in", "check-out"]');
+    expect(attendanceApi).toContain("offsite_auto_created");
+    expect(attendanceApi).toContain("autoOffsite");
+  });
+
+  it("reviews auto offsite requests with approveLeave permission", () => {
+    expect(attendanceCorrectionApi).toContain('=== "review-offsite"');
+    expect(attendanceCorrectionApi).toContain('request.type !== "offsite" || request.source !== "auto"');
+    expect(attendanceCorrectionApi).toContain('includes("approveLeave")');
+    expect(attendanceCorrectionApi).toContain("offsiteReviewStatus: status");
+    expect(attendanceCorrectionApi).toContain('locationStatus: status === "approved" ? "offsite-approved" : "offsite-rejected"');
+    expect(requestView).toContain("submitOffsiteReview");
+    expect(requestView).toContain('request.type === "offsite"');
+  });
+
+  it("shows offsite review status in the owner report and zeroes rejected pay", () => {
+    expect(reportService).toContain("offsiteStates");
+    expect(reportService).toContain("di luar lokasi • ${detail}");
+    expect(reportService).toContain('offsiteState === "rejected"');
+    expect(reportService).toContain("offsite: Boolean(offsiteState)");
   });
 });

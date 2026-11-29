@@ -22,11 +22,11 @@ export async function saveBusinessLocation(businessId, location) {
   });
 }
 
-export async function recordGpsAttendance({ businessId, type, reason }) {
+export async function recordGpsAttendance({ businessId, type, reason, offsite = false }) {
   if (!businessId || !["check-in", "check-out"].includes(type)) throw new Error("Data absensi belum lengkap.");
   const position = await getCurrentPosition();
   const { latitude, longitude, accuracy } = position.coords;
-  return submitAttendance({ businessId, type, latitude, longitude, accuracy, reason });
+  return submitAttendance({ businessId, type, latitude, longitude, accuracy, reason, offsite });
 }
 
 export async function getDailyAttendance({ userId, businessId, date = getDateKey(new Date()) }) {

@@ -74,7 +74,17 @@ function buildRow({ date, employee, business, shift, events, overtime = [], leav
     const detail = !checkOut ? "belum lengkap" : review === "approved" ? "disetujui" : review === "rejected" ? "ditolak" : "menunggu konfirmasi";
     status = `di luar jadwal · ${detail}`;
   }
-  const rejected = offSchedule && (checkOut?.reviewStatus === "rejected" || checkIn?.reviewStatus === "rejected");
+  const offsiteStates = [checkIn?.offsiteReviewStatus, checkOut?.offsiteReviewStatus].filter((value) => value && value !== "none");
+  const offsiteState = offsiteStates.includes("rejected")
+    ? "rejected"
+    : offsiteStates.includes("approved")
+      ? "approved"
+      : offsiteStates.includes("pending") ? "pending" : null;
+  if (offsiteState) {
+    const detail = offsiteState === "approved" ? "disetujui" : offsiteState === "rejected" ? "ditolak" : "menunggu konfirmasi";
+    status = `di luar lokasi • ${detail}`;
+  }
+  const rejected = (offSchedule && (checkOut?.reviewStatus === "rejected" || checkIn?.reviewStatus === "rejected")) || offsiteState === "rejected";
   const payableMinutes = rejected ? 0 : worked.payableMinutes;
   const overtimeApprovedMinutes = rejected ? 0 : worked.overtimeApprovedMinutes;
   return {
@@ -92,7 +102,7 @@ function buildRow({ date, employee, business, shift, events, overtime = [], leav
     locationStatus: checkIn?.locationStatus || checkOut?.locationStatus || "-",
     hasCompletePunch: worked.hasCompletePunch,
     crossesMidnight: worked.crossesMidnight,
-    offsite: checkIn?.locationStatus === "offsite-approved" || checkOut?.locationStatus === "offsite-approved",
+    offsite: Boolean(offsiteState) || checkIn?.locationStatus === "offsite-approved" || checkOut?.locationStatus === "offsite-approved",
     corrected: Boolean(checkIn?.corrected || checkOut?.corrected),
     absoluteMinutes: worked.absoluteMinutes,
     overtimeApprovedMinutes,

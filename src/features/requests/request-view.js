@@ -9,7 +9,7 @@ import { getBusiness } from "../../lib/firestore/repositories.js";
 import { logAuditSafe } from "../audit-trail/index.js";
 import { NOTIFICATION_TYPES, notifySafe } from "../notifications/notification-service.js";
 import { applyAttendanceCorrection } from "../attendance-corrections/correction-service.js";
-import { submitAttendanceReview } from "../attendance/attendance-api.js";
+import { submitAttendanceReview, submitOffsiteReview } from "../attendance/attendance-api.js";
 import { listAttendanceCorrectionsForUser, createOvertime, listOvertimeForUser, updateOvertime } from "../../lib/firestore/repositories.js";
 import { escapeHtml, safeUrl, setBusy } from "../../lib/utils/html.js";
 import { recordFileMetadata, requestRequestEvidenceSignature, uploadFileToCloudinary } from "../files/file-upload-service.js";
@@ -265,8 +265,14 @@ async function setupRequestReview(overlay, profile, notice = "") {
         }
         if (request.source === "auto") {
           try {
-            await submitAttendanceReview({ requestId: request.id, status: button.dataset.requestAction, reviewNote: reviewNote || "" });
-          } catch (reviewError) { sideEffectErrors.push(`Absen di luar jadwal: ${reviewError?.message || reviewError}`); }
+            if (request.type === "offsite") {
+              await submitOffsiteReview({ requestId: request.id, status: button.dataset.requestAction, reviewNote: reviewNote || "" });
+            } else {
+              await submitAttendanceReview({ requestId: request.id, status: button.dataset.requestAction, reviewNote: reviewNote || "" });
+            }
+          } catch (reviewError) {
+            sideEffectErrors.push(`${request.type === "offsite" ? "Absen di luar lokasi" : "Absen di luar jadwal"}: ${reviewError?.message || reviewError}`);
+          }
         }
         notifySafe({
           type: button.dataset.requestAction === "approved" ? NOTIFICATION_TYPES.requestApproved : NOTIFICATION_TYPES.requestRejected,
