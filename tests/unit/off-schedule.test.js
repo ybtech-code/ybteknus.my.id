@@ -97,6 +97,9 @@ describe("offsite attendance flow", () => {
     expect(attendanceApi).toContain('allowedActions: ["check-in", "check-out"]');
     expect(attendanceApi).toContain("offsite_auto_created");
     expect(attendanceApi).toContain("autoOffsite");
+    expect(attendanceApi).toContain("function autoOffsiteRequestId(");
+    expect(attendanceApi).toContain("doc(autoOffsiteRequestId(actor.uid, workDate))");
+    expect(attendanceApi).not.toContain("doc(offsiteRequestId(actor.uid, workDate))");
   });
 
   it("reviews auto offsite requests with approveLeave permission", () => {

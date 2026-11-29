@@ -16,7 +16,7 @@ function overtimeRequestId(uid, workDate) {
   return `autoOT_${uid}_${workDate}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
-function offsiteRequestId(uid, workDate) {
+function autoOffsiteRequestId(uid, workDate) {
   return `autoOffsite_${uid}_${workDate}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
@@ -184,7 +184,7 @@ export default async function handler(req, res) {
   let autoOffsite = null;
 
   if (offsitePending) {
-    const requestRef = db.collection("requests").doc(offsiteRequestId(actor.uid, workDate));
+    const requestRef = db.collection("requests").doc(autoOffsiteRequestId(actor.uid, workDate));
     const existing = await requestRef.get();
     const existingData = existing.exists ? existing.data() : {};
     const attendanceIds = [...(existingData.attendanceIds || []), attendanceRef.id];
