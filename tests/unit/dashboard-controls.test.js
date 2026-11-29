@@ -34,6 +34,14 @@ describe("dashboard control wiring", () => {
     expect(main).toContain('id="employee-schedule"');
   });
 
+  it("keeps sidebar header and footer sticky without numeric badges", () => {
+    expect((main.match(/class="sidebar-header"/g) || []).length).toBeGreaterThanOrEqual(6);
+    expect(css).toContain(".sidebar-header { position: sticky; top: 0;");
+    expect(css).toContain(".sidebar-bottom { position: sticky; bottom: 0;");
+    expect(main).not.toMatch(/<b>\d{2}<\/b>/);
+    expect(main).not.toContain('${profile?.role === "owner" ? "06" : "04"}');
+  });
+
   it("uses a time-aware greeting for all dashboards", () => {
     expect(main).not.toContain("Good morning");
     expect((main.match(/\$\{getGreeting\(\)\},<br>/g) || []).length).toBe(3);

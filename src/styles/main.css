@@ -28,13 +28,14 @@ svg { width: 17px; height: 17px; stroke-width: 1.8; }
 .business-switcher { width: 100%; background: transparent; color: #f4f6f1; display: flex; align-items: center; justify-content: space-between; padding: 14px 0 0; font-size: 12px; }
 .business-switcher span { display: flex; align-items: center; gap: 9px; }
 .business-switcher svg { color: #bddc4a; width: 15px; }
-.main-nav { padding-top: 22px; }
+.sidebar-header { position: sticky; top: 0; z-index: 3; background: #182225; margin: -28px -16px 0; padding: 28px 16px 0; }
+.main-nav { position: relative; z-index: 1; padding-top: 22px; }
 .nav-item { color: #98a4a5; text-decoration: none; display: flex; align-items: center; gap: 12px; height: 43px; padding: 0 12px; font-size: 12px; position: relative; transition: color .2s, background .2s; }
 .nav-item:hover, .nav-item.active { color: #f4f6f1; background: #253235; }
 .nav-item.active { color: #bddc4a; }
-.nav-item b { margin-left: auto; color: #617073; font-size: 9px; font-weight: 500; }
+
 .nav-item.active:before { content: ""; width: 3px; height: 18px; background: #bddc4a; position: absolute; left: 0; }
-.sidebar-bottom { margin-top: auto; }
+.sidebar-bottom { position: sticky; bottom: 0; z-index: 3; background: #182225; margin: auto -16px -18px; padding: 0 16px 18px; }
 .profile-mini { border-top: 1px solid #344144; padding: 18px 5px 0; display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .profile-mini strong { font-size: 11px; display: block; }
 .profile-mini span { color: #879294; display: block; font-size: 9px; margin-top: 4px; }

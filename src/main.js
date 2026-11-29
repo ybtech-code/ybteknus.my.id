@@ -80,29 +80,31 @@ function renderOwnerDashboard(profile) {
   app.innerHTML = `
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      ${profileIdentityMarkup(profile)}
+      <div class="sidebar-header">
+        ${profileIdentityMarkup(profile)}
 
-      <div class="workspace-select">
-        <span>WORKSPACE</span>
-        <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+        <div class="workspace-select">
+          <span>WORKSPACE</span>
+          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+        </div>
       </div>
 
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
-        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span><b>02</b></a>
-       <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span><b>03</b></a>
-        ${profile?.role === "owner" ? '<a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span><b>04</b></a>' : ""}
-        ${profile?.role === "owner" ? '<a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>' : ""}
-        ${profile?.role === "owner" ? '<a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>' : ""}
-       <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>${profile?.role === "owner" ? "06" : "04"}</b></a>
-       <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>${profile?.role === "owner" ? "07" : "05"}</b></a>
-       <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>${profile?.role === "owner" ? "07" : "05"}</b></a>
-       <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>${profile?.role === "owner" ? "08" : "06"}</b></a>
-        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>${profile?.role === "owner" ? "09" : "07"}</b></a>
-        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>${profile?.role === "owner" ? "11" : "08"}</b></a>
-        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span><b>10</b></a>
+        <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span></a>
+       <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span></a>
+        ${profile?.role === "owner" ? '<a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span></a>' : ""}
+        ${profile?.role === "owner" ? '<a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span></a>' : ""}
+        ${profile?.role === "owner" ? '<a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span></a>' : ""}
+       <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
+       <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span></a>
+       <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
+       <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>
+        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
+        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
+        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
-        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span><b>12</b></a>
+        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -251,27 +253,29 @@ async function renderTaskPage(profile) {
   app.innerHTML = `
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      ${profileIdentityMarkup(profile)}
-      <div class="workspace-select">
-        <span>WORKSPACE</span>
-        <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+      <div class="sidebar-header">
+        ${profileIdentityMarkup(profile)}
+        <div class="workspace-select">
+          <span>WORKSPACE</span>
+          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+        </div>
       </div>
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
-        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span><b>02</b></a>
-        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span><b>03</b></a>
-        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span><b>04</b></a>
-        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>
-        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>
-        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>06</b></a>
-        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>07</b></a>
-        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>07</b></a>
-        <a class="nav-item active" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>08</b></a>
-        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>09</b></a>
-        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>11</b></a>
-        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span><b>10</b></a>
+        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span></a>
+        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span></a>
+        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span></a>
+        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span></a>
+        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span></a>
+        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
+        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span></a>
+        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
+        <a class="nav-item active" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>
+        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
+        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
+        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
-        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span><b>12</b></a>
+        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
       <div class="sidebar-bottom">
         <a class="nav-item" href="#settings" data-open-location><i data-lucide="settings-2"></i><span>Lokasi & radius</span></a>
@@ -332,27 +336,29 @@ async function renderSchedulePage(profile) {
   app.innerHTML = `
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      ${profileIdentityMarkup(profile)}
-      <div class="workspace-select">
-        <span>WORKSPACE</span>
-        <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+      <div class="sidebar-header">
+        ${profileIdentityMarkup(profile)}
+        <div class="workspace-select">
+          <span>WORKSPACE</span>
+          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+        </div>
       </div>
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
-        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span><b>02</b></a>
-        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span><b>03</b></a>
-        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span><b>04</b></a>
-        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>
-        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>
-        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>06</b></a>
-        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>07</b></a>
-        <a class="nav-item active" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>07</b></a>
-        <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>08</b></a>
-        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>09</b></a>
-        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>11</b></a>
-        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span><b>10</b></a>
+        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span></a>
+        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span></a>
+        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span></a>
+        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span></a>
+        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span></a>
+        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
+        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span></a>
+        <a class="nav-item active" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
+        <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>
+        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
+        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
+        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
-        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span><b>12</b></a>
+        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
       <div class="sidebar-bottom">
         <a class="nav-item" href="#settings" data-open-location><i data-lucide="settings-2"></i><span>Lokasi & radius</span></a>
@@ -415,27 +421,29 @@ async function renderAttendanceMapPage(profile) {
   app.innerHTML = `
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      ${profileIdentityMarkup(profile)}
-      <div class="workspace-select">
-        <span>WORKSPACE</span>
-        <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+      <div class="sidebar-header">
+        ${profileIdentityMarkup(profile)}
+        <div class="workspace-select">
+          <span>WORKSPACE</span>
+          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+        </div>
       </div>
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
-        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span><b>02</b></a>
-        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span><b>03</b></a>
-        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span><b>04</b></a>
-        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>
-        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>
-        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>06</b></a>
-        <a class="nav-item active" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>07</b></a>
-        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>07</b></a>
-        <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>08</b></a>
-        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>09</b></a>
-        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>11</b></a>
-        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span><b>10</b></a>
+        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span></a>
+        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span></a>
+        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span></a>
+        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span></a>
+        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span></a>
+        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
+        <a class="nav-item active" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span></a>
+        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
+        <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>
+        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
+        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
+        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
-        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span><b>12</b></a>
+        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
       <div class="sidebar-bottom">
         <a class="nav-item" href="#settings" data-open-location><i data-lucide="settings-2"></i><span>Lokasi & radius</span></a>
@@ -535,18 +543,20 @@ function renderAdminDashboard(profile) {
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
-        ${profileIdentityMarkup(profile)}
-        <div class="workspace-select"><span>WORKSPACE ADMIN</span><button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Bisnis ditugaskan</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div></div>
+        <div class="sidebar-header">
+          ${profileIdentityMarkup(profile)}
+          <div class="workspace-select"><span>WORKSPACE ADMIN</span><button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Bisnis ditugaskan</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div></div>
+        </div>
         <nav class="main-nav" aria-label="Navigasi admin">
-          <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
-          ${hasPermission(profile, "manageEmployees") ? `<a class="nav-item" href="#people" data-open-employees><i data-lucide="users"></i><span>Karyawan</span><b>02</b></a>` : ""}
-          ${hasAnyPermission(profile, "approveLeave", "approveCorrections", "manageOvertime") ? `<a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>03</b></a>` : ""}
-          ${hasPermission(profile, "manageSchedules") ? `<a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>04</b></a>` : ""}
-          ${hasAnyPermission(profile, "manageTasks", "reviewSubmissions") ? `<a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>05</b></a>` : ""}
-          ${hasPermission(profile, "viewReports") ? `<a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>06</b></a>` : ""}
-          ${hasAnyPermission(profile, "viewReports", "reviewSubmissions") ? `<a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>07</b></a>` : ""}
-          ${hasBusiness ? `<a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span><b>07</b></a>` : ""}
-          ${hasAnyPermission(profile, "viewReports", "manageTasks") ? `<a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span><b>08</b></a>` : ""}
+          <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+          ${hasPermission(profile, "manageEmployees") ? `<a class="nav-item" href="#people" data-open-employees><i data-lucide="users"></i><span>Karyawan</span></a>` : ""}
+          ${hasAnyPermission(profile, "approveLeave", "approveCorrections", "manageOvertime") ? `<a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>` : ""}
+          ${hasPermission(profile, "manageSchedules") ? `<a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>` : ""}
+          ${hasAnyPermission(profile, "manageTasks", "reviewSubmissions") ? `<a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>` : ""}
+          ${hasPermission(profile, "viewReports") ? `<a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>` : ""}
+          ${hasAnyPermission(profile, "viewReports", "reviewSubmissions") ? `<a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>` : ""}
+          ${hasBusiness ? `<a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>` : ""}
+          ${hasAnyPermission(profile, "viewReports", "manageTasks") ? `<a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>` : ""}
         </nav>
         <div class="sidebar-bottom"><div class="profile-mini">${profileAvatarMarkup(profile, "avatar")}<div><strong data-profile-name>${profile?.displayName || "User"}</strong><span data-profile-role>${profileRoleLabel(profile)}</span></div><button class="icon-button" data-sign-out aria-label="Keluar"><i data-lucide="log-out"></i></button></div></div>
       </aside>
@@ -585,15 +595,17 @@ function renderEmployeeDashboard(profile) {
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
-        ${profileIdentityMarkup(profile)}
-        <div class="workspace-select"><span>MY WORKSPACE</span><div class="employee-business-label"><i data-lucide="building-2"></i> <span data-employee-business-sidebar>Bisnis sedang dimuat...</span></div></div>
+        <div class="sidebar-header">
+          ${profileIdentityMarkup(profile)}
+          <div class="workspace-select"><span>MY WORKSPACE</span><div class="employee-business-label"><i data-lucide="building-2"></i> <span data-employee-business-sidebar>Bisnis sedang dimuat...</span></div></div>
+        </div>
         <nav class="main-nav" aria-label="Navigasi employee">
-          <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
-          <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Absensi</span><b>02</b></a>
-          <a class="nav-item" href="#employee-schedule" data-open-employee-schedule><i data-lucide="calendar-days"></i><span>Jadwal</span><b>03</b></a>
-          <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>04</b></a>
-          <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas saya</span><b>05</b></a>
-          <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>06</b></a>
+          <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+          <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Absensi</span></a>
+          <a class="nav-item" href="#employee-schedule" data-open-employee-schedule><i data-lucide="calendar-days"></i><span>Jadwal</span></a>
+          <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
+          <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas saya</span></a>
+          <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         </nav>
         <div class="sidebar-bottom"><div class="profile-mini">${profileAvatarMarkup(profile, "avatar")}<div><strong data-profile-name>${profile?.displayName || "User"}</strong><span data-profile-role>${profileRoleLabel(profile)}</span></div><button class="icon-button" data-sign-out aria-label="Keluar"><i data-lucide="log-out"></i></button></div></div>
       </aside>
