@@ -37,6 +37,7 @@ export const COLLECTIONS = Object.freeze({
   TASK_REPORTS: "taskReports",
   DAILY_REPORTS: "dailyReports",
   ATTENDANCE: "attendance",
+  EMPLOYEE_LOCATIONS: "employeeLocations",
   AUDIT_LOGS: "auditLogs",
   NOTIFICATIONS: "notifications",
   ATTENDANCE_CORRECTIONS: "attendanceCorrections",
@@ -511,6 +512,29 @@ export async function listAttendanceForOrganization(organizationId, { businessId
   if (to) constraints.push(where("attendanceDate", "<=", to));
   const result = await getDocs(query(collection(db, COLLECTIONS.ATTENDANCE), ...constraints));
   return result.docs.map((item) => ({ id: item.id, ...item.data() }));
+}
+
+export async function saveEmployeeLocation(userId, location) {
+  await setDoc(doc(db, COLLECTIONS.EMPLOYEE_LOCATIONS, userId), {
+    ...location,
+    userId,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function deleteEmployeeLocation(userId) {
+  await deleteDoc(doc(db, COLLECTIONS.EMPLOYEE_LOCATIONS, userId));
+}
+
+export function watchEmployeeLocations(organizationId, callback, onError) {
+  return onSnapshot(
+    query(collection(db, COLLECTIONS.EMPLOYEE_LOCATIONS), where("organizationId", "==", organizationId)),
+    (snapshot) => callback(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
+    (error) => {
+      console.warn("[employeeLocations] listener:", error?.code || error?.message || error);
+      onError?.(error);
+    },
+  );
 }
 
 export async function listAuditLogs(organizationId, { businessId, max = 100 } = {}) {

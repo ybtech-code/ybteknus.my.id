@@ -9,6 +9,8 @@ import { renderAuthScreen, stopBusinessWatcher } from "./features/auth/auth-view
 import { openScheduleManager } from "./features/schedules/schedule-view.js";
 import { openEmployeeScheduleViewer } from "./features/schedules/employee-schedule-view.js";
 import { openAttendancePanel, openLocationSettings } from "./features/attendance/attendance-view.js";
+import { openAttendanceMap } from "./features/attendance/attendance-map-view.js";
+import { startLocationTracking, stopLocationTracking, subscribeLocationTracking } from "./features/attendance/location-tracking.js";
 import { openBusinessManager } from "./features/businesses/business-view.js";
 import { openRegistrationManager } from "./features/users/registration-view.js";
 import { openOwnerManager } from "./features/owners/owner-view.js";
@@ -51,8 +53,16 @@ let activeTaskPage = null;
 let taskPageRequest = 0;
 let activeSchedulePage = null;
 let schedulePageRequest = 0;
+let activeAttendanceMap = null;
+let attendanceMapRequest = 0;
+let stopLocationStatusWatcher = null;
 
 function renderDashboard(profile) {
+  if (profile?.role !== "employee") {
+    stopLocationTracking();
+    stopLocationStatusWatcher?.();
+    stopLocationStatusWatcher = null;
+  }
   if (profile?.role === "employee") renderEmployeeDashboard(profile);
   else if (profile?.role === "admin") renderAdminDashboard(profile);
   else if (profile?.role !== "owner") renderUnknownRoleState(profile);
@@ -85,7 +95,7 @@ function renderOwnerDashboard(profile) {
         ${profile?.role === "owner" ? '<a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>' : ""}
         ${profile?.role === "owner" ? '<a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>' : ""}
        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>${profile?.role === "owner" ? "06" : "04"}</b></a>
-       <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Absensi GPS</span><b>${profile?.role === "owner" ? "07" : "05"}</b></a>
+       <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>${profile?.role === "owner" ? "07" : "05"}</b></a>
        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>${profile?.role === "owner" ? "07" : "05"}</b></a>
        <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>${profile?.role === "owner" ? "08" : "06"}</b></a>
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>${profile?.role === "owner" ? "09" : "07"}</b></a>
@@ -220,7 +230,7 @@ function renderOwnerDashboard(profile) {
   document.querySelector("[data-open-attendance]").addEventListener("click", (event) => {
     event.preventDefault();
     if (profile.role === "employee") openAttendancePanel({ profile });
-    else if (profile.role === "owner") openLocationSettings({ profile });
+    else if (profile.role === "owner") renderAttendanceMapPage(profile);
   });
   document.querySelector("[data-open-location]").addEventListener("click", (event) => {
     event.preventDefault();
@@ -254,7 +264,7 @@ async function renderTaskPage(profile) {
         <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>
         <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>
         <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>06</b></a>
-        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Absensi GPS</span><b>07</b></a>
+        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>07</b></a>
         <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>07</b></a>
         <a class="nav-item active" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>08</b></a>
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>09</b></a>
@@ -335,7 +345,7 @@ async function renderSchedulePage(profile) {
         <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>
         <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>
         <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>06</b></a>
-        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Absensi GPS</span><b>07</b></a>
+        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>07</b></a>
         <a class="nav-item active" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>07</b></a>
         <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>08</b></a>
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>09</b></a>
@@ -396,6 +406,88 @@ async function renderSchedulePage(profile) {
     return;
   }
   activeSchedulePage = handle;
+}
+
+async function renderAttendanceMapPage(profile) {
+  const requestId = ++attendanceMapRequest;
+  activeAttendanceMap?.close();
+  activeAttendanceMap = null;
+  app.innerHTML = `
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      ${profileIdentityMarkup(profile)}
+      <div class="workspace-select">
+        <span>WORKSPACE</span>
+        <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+      </div>
+      <nav class="main-nav" aria-label="Navigasi utama">
+        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span><b>01</b></a>
+        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span><b>02</b></a>
+        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span><b>03</b></a>
+        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span><b>04</b></a>
+        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span><b>05</b></a>
+        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span><b>05</b></a>
+        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span><b>06</b></a>
+        <a class="nav-item active" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span><b>07</b></a>
+        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span><b>07</b></a>
+        <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span><b>08</b></a>
+        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span><b>09</b></a>
+        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span><b>11</b></a>
+        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span><b>10</b></a>
+        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
+        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span><b>12</b></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a class="nav-item" href="#settings" data-open-location><i data-lucide="settings-2"></i><span>Lokasi & radius</span></a>
+        <div class="profile-mini">
+          ${profileAvatarMarkup(profile, "avatar")}
+          <div><strong data-profile-name>${profile?.displayName || "User"}</strong><span data-profile-role>${profileRoleLabel(profile)}</span></div>
+          <button class="icon-button" data-sign-out aria-label="Keluar"><i data-lucide="log-out"></i></button>
+        </div>
+      </div>
+    </aside>
+    <div class="content-wrap">
+      <header class="topbar">
+        <button class="icon-button menu-trigger" data-sidebar-open aria-label="Buka menu"><i data-lucide="menu"></i></button>
+        <div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>Tracking karyawan</strong></div>
+        <div class="topbar-actions">
+          <button class="icon-button notification-button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
+          ${profileAvatarMarkup(profile, "avatar avatar-top")}
+        </div>
+      </header>
+      <main class="dashboard attendance-map-dashboard" id="attendance">Memuat peta...</main>
+    </div>
+  </div>`;
+  renderDashboardIcons();
+  wireDashboardChrome();
+  wireProfileEditor(profile);
+  initNotificationBadges(profile);
+  wireOrganizationSwitcher(profile);
+  wireBusinessSwitcher(profile, () => {
+    activeAttendanceMap?.close();
+    activeAttendanceMap = null;
+    renderAttendanceMapPage(profile);
+  });
+  document.querySelectorAll(".sidebar a.nav-item").forEach((item) => item.addEventListener("click", (event) => {
+    event.preventDefault();
+    const trigger = [...item.attributes].map((attribute) => attribute.name).find((name) => name.startsWith("data-open-"));
+    if (trigger === "data-open-attendance") return;
+    attendanceMapRequest += 1;
+    activeAttendanceMap?.close();
+    activeAttendanceMap = null;
+    renderDashboard(profile);
+    if (trigger) requestAnimationFrame(() => document.querySelector(`[${trigger}]`)?.click());
+  }));
+  const handle = await openAttendanceMap({
+    profile,
+    mount: document.querySelector(".attendance-map-dashboard"),
+    onClose: () => { if (activeAttendanceMap === handle) activeAttendanceMap = null; },
+  });
+  if (requestId !== attendanceMapRequest) {
+    handle?.close();
+    return;
+  }
+  activeAttendanceMap = handle;
 }
 
 async function wireOrganizationSwitcher(profile) {
@@ -508,7 +600,7 @@ function renderEmployeeDashboard(profile) {
       <div class="content-wrap"><header class="topbar"><button class="icon-button menu-trigger" data-sidebar-open aria-label="Buka menu"><i data-lucide="menu"></i></button><div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>My overview</strong></div><div class="topbar-actions"><button class="date-filter"><i data-lucide="calendar-days"></i><span data-dashboard-date>${formatDateLabel(selectedDateKey)}</span><i data-lucide="chevron-down"></i></button><button class="icon-button notification-button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>${profileAvatarMarkup(profile, "avatar avatar-top")}</div></header>
         <main class="dashboard role-dashboard employee-dashboard" id="overview">
           <section class="hero-row"><div><p class="eyebrow">MY WORKDAY</p><h1>${getGreeting()},<br><em>${firstName}.</em></h1><p class="hero-copy">Lihat jadwal, absensi, dan tugas yang perlu Anda selesaikan hari ini.</p></div><button class="primary-button" data-open-attendance><i data-lucide="clock-3"></i> Buka absensi</button></section>
-          <section class="employee-action-grid"><article class="employee-attendance-card metric-dark"><div><p class="eyebrow">ABSENSI HARI INI</p><h2 data-employee-attendance-status>Memuat status...</h2><p>Aktifkan GPS untuk melakukan check-in di lokasi bisnis.</p></div><button class="primary-button" data-open-attendance data-employee-attendance-cta><span data-employee-attendance-cta-label>Check-in sekarang</span> <span>→</span></button></article><article class="panel employee-schedule-card" id="employee-schedule"><div class="panel-heading"><div><h2>Jadwal hari ini</h2><p>Shift dan jam kerja Anda</p></div><i data-lucide="calendar-days"></i></div><div class="role-empty-state" data-employee-schedule><strong>Memuat jadwal...</strong><span>Jadwal akan muncul setelah Owner atau Admin menetapkan shift.</span></div></article></section>
+          <section class="employee-action-grid"><article class="employee-attendance-card metric-dark"><div><p class="eyebrow">ABSENSI HARI INI</p><h2 data-employee-attendance-status>Memuat status...</h2><p>GPS aktif otomatis selama aplikasi terbuka untuk absensi dan tracking lokasi.</p><p class="employee-location-status" data-location-tracking-status data-status="idle" role="status">Menyiapkan GPS...</p></div><button class="primary-button" data-open-attendance data-employee-attendance-cta><span data-employee-attendance-cta-label>Check-in sekarang</span> <span>→</span></button></article><article class="panel employee-schedule-card" id="employee-schedule"><div class="panel-heading"><div><h2>Jadwal hari ini</h2><p>Shift dan jam kerja Anda</p></div><i data-lucide="calendar-days"></i></div><div class="role-empty-state" data-employee-schedule><strong>Memuat jadwal...</strong><span>Jadwal akan muncul setelah Owner atau Admin menetapkan shift.</span></div></article></section>
           <section class="employee-task-summary" data-employee-task-summary><button type="button" data-open-tasks><span class="eyebrow">TUGAS SAYA</span><strong data-employee-task-count>0 tugas aktif</strong><span>Lihat & kerjakan tugas Anda →</span></button></section>
           <section class="content-grid"><article class="panel"><div class="panel-heading"><div><h2>Riwayat absensi</h2><p>Aktivitas absensi terbaru Anda</p></div></div><div class="employee-attendance-history" data-employee-attendance-history><div class="role-empty-state"><strong>Memuat riwayat...</strong></div></div></article><aside class="quick-panel"><div class="quick-label">MY PROFILE</div><h2>${firstName}<br><em>at work.</em></h2><div class="employee-profile-summary"><strong>${profile?.displayName || "Employee"}</strong><span>${escapeHtml(profile?.email || "Email belum tersedia")}</span><span data-employee-business>Bisnis sedang dimuat...</span><button class="secondary-button" data-open-profile style="margin-top:10px">Edit profil</button></div></aside></section>
         </main>
@@ -519,6 +611,14 @@ function renderEmployeeDashboard(profile) {
   wireDashboardChrome();
   wireProfileEditor(profile);
   initNotificationBadges(profile);
+  stopLocationStatusWatcher?.();
+  stopLocationStatusWatcher = subscribeLocationTracking((state) => {
+    const element = document.querySelector("[data-location-tracking-status]");
+    if (!element) return;
+    element.textContent = state.message;
+    element.dataset.status = state.status;
+  });
+  startLocationTracking(profile);
   wireDateFilters(profile, () => loadEmployeeDashboardData(profile, selectedDateKey));
   document.querySelectorAll("[data-open-attendance]").forEach((button) => button.addEventListener("click", (event) => {
     event.preventDefault();
@@ -899,6 +999,9 @@ subscribeToAuth(async (user) => {
   stopProfileStatusWatcher();
   if (!user) {
     stopNotificationBadges();
+    stopLocationTracking({ clearRemote: true });
+    stopLocationStatusWatcher?.();
+    stopLocationStatusWatcher = null;
     renderAuthScreen(app, { onAuthenticated: resolveSession });
     return;
   }

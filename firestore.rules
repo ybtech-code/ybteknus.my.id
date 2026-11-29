@@ -179,6 +179,25 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /employeeLocations/{userId} {
+      allow read: if isOwner()
+        && resource.data.organizationId == currentUser().organizationId;
+      allow create, update: if activeUser()
+        && ownUser(userId)
+        && currentUser().role == 'employee'
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.organizationId == currentUser().organizationId
+        && request.resource.data.businessId in currentUser().businessIds
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180;
+      allow delete: if ownUser(userId)
+        || (isOwner() && resource.data.organizationId == currentUser().organizationId);
+    }
+
     match /attendanceCorrections/{correctionId} {
       allow read: if activeUser()
         && (ownUser(resource.data.userId)
