@@ -37,9 +37,9 @@ describe("dashboard control wiring", () => {
   it("keeps a separated sticky sidebar header and footer without numeric badges", () => {
     expect((main.match(/class="sidebar-header"/g) || []).length).toBeGreaterThanOrEqual(6);
     expect(css).toContain("--sidebar-pad-x: 16px; --sidebar-pad-top: 28px; --sidebar-pad-bottom: 18px");
-    expect(css).toContain(".sidebar-header { position: sticky; top: 0; z-index: 3; background: var(--sidebar-bg);");
+    expect(css).toContain(".sidebar-header { position: sticky; top: calc(var(--sidebar-pad-top) * -1); z-index: 3; background: var(--sidebar-bg);");
     expect(css).toContain("border-bottom: 1px solid #344144; box-shadow: 0 6px 14px rgba(24,34,37,.28);");
-    expect(css).toContain(".sidebar-bottom { position: sticky; bottom: 0; z-index: 3;");
+    expect(css).toContain(".sidebar-bottom { position: sticky; bottom: calc(var(--sidebar-pad-bottom) * -1); z-index: 3;");
     expect(css).toContain("border-top: 1px solid #344144; box-shadow: 0 -6px 14px rgba(24,34,37,.28);");
     expect(css).toContain(".main-nav { position: relative; z-index: 1; padding: 22px 0 120px; }");
     expect(css).toContain(".sidebar-bottom > .nav-item + .profile-mini { border-top: 1px solid #344144;");
