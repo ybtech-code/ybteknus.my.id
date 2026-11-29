@@ -106,6 +106,7 @@ describe("task detail flow", () => {
     expect(view).toContain('evidenceType: "raw"');
     expect(view).toContain("Hanya PDF/DOC/DOCX dengan ukuran maksimal 10 MB.");
     expect(view).toContain("Buka dokumen");
+    expect(view).toContain("publicId: uploaded.public_id || signature.public_id");
     expect((view.match(/overlay\.querySelectorAll\("\[data-file-access\]"\)/g) || []).length).toBeGreaterThanOrEqual(2);
     expect(css).toContain(".task-evidence-file-wrap");
   });

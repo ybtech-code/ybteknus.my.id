@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { isCloudinaryConfigured } from "../../server/shared/cloudinary.js";
+import { isCloudinaryConfigured, resolveCloudinaryPublicId } from "../../server/shared/cloudinary.js";
 
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 const cloudinary = read("../../server/shared/cloudinary.js");
@@ -37,9 +37,18 @@ describe("Cloudinary wiring", () => {
     process.env.CLOUDINARY_API_SECRET = previous.secret;
   });
 
+  it("resolves the full public id from the secure url for legacy metadata", () => {
+    const file = {
+      cloudinaryPublicId: "evidence/u1/t1/Invoice_pdf",
+      secureUrl: "https://res.cloudinary.com/demo/raw/upload/v1795930844/tasks/u1/evidence/u1/t1/Invoice_pdf.pdf",
+    };
+    expect(resolveCloudinaryPublicId(file)).toBe("tasks/u1/evidence/u1/t1/Invoice_pdf");
+    expect(resolveCloudinaryPublicId({ cloudinaryPublicId: "raw/id", secureUrl: "" })).toBe("raw/id");
+  });
+
   it("deletes the Firestore metadata together with the Cloudinary asset", () => {
     expect(remove).toContain('const resourceType = file.resourceType === "raw" ? "raw" : "image"');
-    expect(remove).toContain('cloudinary.uploader.destroy(file.cloudinaryPublicId, { resource_type: resourceType })');
+    expect(remove).toContain('cloudinary.uploader.destroy(publicId, { resource_type: resourceType })');
     expect(remove).toContain('["ok", "not found"].includes(result?.result)');
     expect(remove).toContain('db.collection("files").doc(fileId).delete()');
     expect(remove).not.toContain('status: "deleted"');
@@ -59,7 +68,7 @@ describe("Cloudinary wiring", () => {
   });
 
   it("uses the raw download endpoint for private document files", () => {
-    expect(access).toContain("cloudinary.utils.private_download_url(");
+    expect(access).toContain("cloudinary.utils.private_download_url(publicId,");
     expect(access).toContain('const resourceType = file.resourceType === "raw" ? "raw" : "image"');
     expect(access).toContain("resource_type: resourceType");
     expect(access).toContain("expires_at: expiresAt");

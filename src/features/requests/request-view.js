@@ -79,6 +79,7 @@ async function setupEmployeeRequests(overlay, profile) {
   let evidenceUrl = "";
   let evidenceFileName = "";
   let evidenceSignature = null;
+  let evidencePublicId = "";
   const evidenceInput = overlay.querySelector("[data-request-evidence-file]");
   const evidencePreview = overlay.querySelector("[data-request-evidence-preview]");
   const evidencePick = overlay.querySelector("[data-request-evidence-pick]");
@@ -87,6 +88,7 @@ async function setupEmployeeRequests(overlay, profile) {
     evidenceUrl = "";
     evidenceFileName = "";
     evidenceSignature = null;
+    evidencePublicId = "";
     evidenceInput.value = "";
     evidencePreview.hidden = true;
     evidencePreview.innerHTML = "";
@@ -118,6 +120,7 @@ async function setupEmployeeRequests(overlay, profile) {
       });
       evidenceUrl = safeUrl(uploaded.secure_url);
       if (!evidenceUrl) throw new Error("URL foto tidak valid.");
+      evidencePublicId = uploaded.public_id || evidenceSignature.public_id;
       evidenceFileName = file.name;
       evidencePreview.hidden = false;
       evidencePreview.innerHTML = `<img src="${escapeHtml(evidenceUrl)}" alt="Pratinjau bukti pengajuan" />`;
@@ -170,7 +173,7 @@ async function setupEmployeeRequests(overlay, profile) {
           fileName: evidenceFileName,
           resourceType: "image",
           format: evidenceFileName.split(".").pop() || "",
-          publicId: evidenceSignature?.public_id || "",
+          publicId: evidencePublicId || evidenceSignature?.public_id || "",
           secureUrl: evidenceUrl,
           organizationId: profile.organizationId,
           businessId: data.businessId,

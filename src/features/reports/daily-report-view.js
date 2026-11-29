@@ -181,7 +181,7 @@ function bindPersonalEvents(body, profile, reportDate, report, apply) {
             fileName: file.name,
             resourceType,
             format: file.name.split(".").pop() || "",
-            publicId: signature.public_id,
+            publicId: uploaded.public_id || signature.public_id,
             secureUrl: uploaded.secure_url,
             organizationId: profile.organizationId,
             businessId: profile.businessIds?.[0] || null,

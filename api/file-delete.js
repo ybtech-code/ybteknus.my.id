@@ -1,7 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { v2 as cloudinary } from "cloudinary";
 import { getAdminApp } from "../server/shared/admin.js";
-import { configureCloudinary, isCloudinaryConfigured } from "../server/shared/cloudinary.js";
+import { configureCloudinary, isCloudinaryConfigured, resolveCloudinaryPublicId } from "../server/shared/cloudinary.js";
 import { assertActiveActor } from "../server/shared/actor.js";
 import { canAccessFile } from "../server/shared/access.js";
 import { verifyFirebaseToken } from "../server/shared/auth.js";
@@ -30,7 +30,8 @@ export default async function handler(req, res) {
   if (!isCloudinaryConfigured()) return sendJson(res, 503, { error: "Cloudinary belum dikonfigurasi." });
   configureCloudinary();
   const resourceType = file.resourceType === "raw" ? "raw" : "image";
-  const result = await cloudinary.uploader.destroy(file.cloudinaryPublicId, { resource_type: resourceType });
+  const publicId = resolveCloudinaryPublicId(file);
+  const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
   if (!["ok", "not found"].includes(result?.result)) {
     return sendJson(res, 502, { error: "Gagal menghapus file di Cloudinary.", result: result?.result });
   }
@@ -45,7 +46,7 @@ export default async function handler(req, res) {
     action: "file_deleted",
     targetType: "file",
     targetId: fileId,
-    metadata: { fileName: file.fileName, publicId: file.cloudinaryPublicId, resourceType },
+    metadata: { fileName: file.fileName, publicId, resourceType },
     timestamp: nowIso,
   });
   return sendJson(res, 200, { result: result.result, fileId, resourceType });

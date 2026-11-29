@@ -419,7 +419,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           fileName: file.name,
           resourceType: "image",
           format: file.name.split(".").pop() || "",
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           secureUrl: uploaded.secure_url,
           organizationId: current.organizationId,
           businessId: current.businessId,
@@ -463,7 +463,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           file,
           signature,
           folder: signature.folder,
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           onProgress: (progress) => {
             hint.textContent = `Mengunggah foto... ${progress}%`;
             updateBusyLabel(button, `Mengunggah ${progress}%`);
@@ -473,7 +473,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           fileName: file.name,
           resourceType: "image",
           format: file.name.split(".").pop() || "",
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           secureUrl: uploaded.secure_url,
           organizationId: current.organizationId,
           businessId: current.businessId,
@@ -517,14 +517,14 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           file,
           signature,
           folder: signature.folder,
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           onProgress: (progress) => updateBusyLabel(button, `Mengunggah ${progress}%`),
         });
         const metadata = await recordFileMetadata({
           fileName: file.name,
           resourceType: "raw",
           format: file.name.split(".").pop() || "",
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           secureUrl: uploaded.secure_url,
           organizationId: current.organizationId,
           businessId: current.businessId,
@@ -568,7 +568,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           file,
           signature,
           folder: signature.folder,
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           onProgress: (progress) => {
             hint.textContent = `Mengunggah dokumen... ${progress}%`;
             updateBusyLabel(button, `Mengunggah ${progress}%`);
@@ -578,7 +578,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           fileName: file.name,
           resourceType: "raw",
           format: file.name.split(".").pop() || "",
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           secureUrl: uploaded.secure_url,
           organizationId: current.organizationId,
           businessId: current.businessId,
@@ -1080,7 +1080,7 @@ function bindTaskActions(overlay, profile, tasks, reports, canManage, reload, fo
           fileName: file.name,
           resourceType,
           format: file.name.split(".").pop() || "",
-          publicId: signature.public_id,
+          publicId: uploaded.public_id || signature.public_id,
           secureUrl: uploaded.secure_url,
           organizationId: task.organizationId,
           businessId: task.businessId,

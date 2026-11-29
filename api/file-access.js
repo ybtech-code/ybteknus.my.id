@@ -1,7 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { v2 as cloudinary } from "cloudinary";
 import { getAdminApp } from "../server/shared/admin.js";
-import { configureCloudinary, isCloudinaryConfigured } from "../server/shared/cloudinary.js";
+import { configureCloudinary, isCloudinaryConfigured, resolveCloudinaryPublicId } from "../server/shared/cloudinary.js";
 import { assertActiveActor } from "../server/shared/actor.js";
 import { canAccessFile } from "../server/shared/access.js";
 import { verifyFirebaseToken } from "../server/shared/auth.js";
@@ -31,7 +31,8 @@ export default async function handler(req, res) {
   configureCloudinary();
   const expiresAt = Math.floor(Date.now() / 1000) + 600;
   const resourceType = file.resourceType === "raw" ? "raw" : "image";
-  const url = cloudinary.utils.private_download_url(file.cloudinaryPublicId, file.format || "", {
+  const publicId = resolveCloudinaryPublicId(file);
+  const url = cloudinary.utils.private_download_url(publicId, file.format || "", {
     expires_at: expiresAt,
     resource_type: resourceType,
     type: "upload",

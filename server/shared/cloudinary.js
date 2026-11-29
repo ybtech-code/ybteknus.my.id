@@ -12,6 +12,28 @@ export function configureCloudinary() {
   });
 }
 
+export function publicIdFromSecureUrl(secureUrl) {
+  if (!secureUrl) return null;
+  try {
+    const parts = new URL(secureUrl).pathname.split("/").filter(Boolean);
+    const uploadIndex = parts.indexOf("upload");
+    let start = uploadIndex >= 0 ? uploadIndex + 1 : 0;
+    if (parts[start]?.startsWith("v") && /^\d+$/.test(parts[start].slice(1))) start += 1;
+    const tail = parts.slice(start).join("/");
+    return tail ? tail.replace(/\.[^/.]+$/, "") : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveCloudinaryPublicId(file) {
+  const stored = String(file?.cloudinaryPublicId || "").trim();
+  const fromUrl = publicIdFromSecureUrl(file?.secureUrl);
+  if (!stored) return fromUrl || "";
+  if (!fromUrl) return stored;
+  return fromUrl.endsWith(stored) ? fromUrl : stored;
+}
+
 export async function generateUploadSignature({ publicId, folder, resourceType = "image" }) {
   if (!isCloudinaryConfigured()) throw new Error("Cloudinary belum dikonfigurasi.");
   configureCloudinary();
