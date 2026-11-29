@@ -110,4 +110,10 @@ describe("task detail flow", () => {
     expect((view.match(/overlay\.querySelectorAll\("\[data-file-access\]"\)/g) || []).length).toBeGreaterThanOrEqual(2);
     expect(css).toContain(".task-evidence-file-wrap");
   });
+
+  it("does not reference uploaded before it is initialized", () => {
+    expect(view).not.toMatch(/publicId: uploaded\.public_id \|\| signature\.public_id,\s*onProgress/);
+    expect((view.match(/publicId: uploaded\.public_id \|\| signature\.public_id/g) || []).length).toBe(5);
+    expect((view.match(/publicId: signature\.public_id/g) || []).length).toBeGreaterThanOrEqual(5);
+  });
 });

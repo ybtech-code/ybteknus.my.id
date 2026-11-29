@@ -463,7 +463,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           file,
           signature,
           folder: signature.folder,
-          publicId: uploaded.public_id || signature.public_id,
+          publicId: signature.public_id,
           onProgress: (progress) => {
             hint.textContent = `Mengunggah foto... ${progress}%`;
             updateBusyLabel(button, `Mengunggah ${progress}%`);
@@ -517,7 +517,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           file,
           signature,
           folder: signature.folder,
-          publicId: uploaded.public_id || signature.public_id,
+          publicId: signature.public_id,
           onProgress: (progress) => updateBusyLabel(button, `Mengunggah ${progress}%`),
         });
         const metadata = await recordFileMetadata({
@@ -568,7 +568,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           file,
           signature,
           folder: signature.folder,
-          publicId: uploaded.public_id || signature.public_id,
+          publicId: signature.public_id,
           onProgress: (progress) => {
             hint.textContent = `Mengunggah dokumen... ${progress}%`;
             updateBusyLabel(button, `Mengunggah ${progress}%`);
