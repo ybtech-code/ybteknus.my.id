@@ -58,7 +58,6 @@ describe("Cloudinary wiring", () => {
   it("exposes Cloudinary status through health", () => {
     expect(health).toContain('isCloudinaryConfigured() ? "configured" : "missing"');
     expect(upload).toContain("Cloudinary belum dikonfigurasi.");
-    expect(access).toContain("Cloudinary belum dikonfigurasi.");
     expect(remove).toContain("Cloudinary belum dikonfigurasi.");
   });
 
@@ -67,12 +66,10 @@ describe("Cloudinary wiring", () => {
     expect(uploadService).toContain('formData.append("api_key", signature.apiKey)');
   });
 
-  it("uses the raw download endpoint for private document files", () => {
-    expect(access).toContain("cloudinary.utils.private_download_url(publicId,");
-    expect(access).toContain('const resourceType = file.resourceType === "raw" ? "raw" : "image"');
-    expect(access).toContain("resource_type: resourceType");
-    expect(access).toContain("expires_at: expiresAt");
-    expect(access).not.toContain('cloudinary.utils.private_download_url(file.cloudinaryPublicId, file.format || "", { expires_at: expiresAt })');
+  it("returns the stored secure url after authorization for document preview and download", () => {
+    expect(access).toContain('if (!file.secureUrl) return sendJson(res, 404, { error: "URL file tidak tersedia." })');
+    expect(access).toContain('return sendJson(res, 200, { url: file.secureUrl, access: file.access || "public" })');
+    expect(access).not.toContain("private_download_url");
   });
 
   it("reports upload progress", () => {
