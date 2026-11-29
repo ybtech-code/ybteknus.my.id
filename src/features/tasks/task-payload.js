@@ -4,6 +4,7 @@ export function buildTaskPayload({ profile, businessId, assigneeIds, fields, par
   const assignedTo = [...new Set(assigneeIds)].filter(Boolean);
   const deadline = normalizeDeadline(fields.deadline);
   const checklistPhotoEnabled = fields.checklistPhotoEnabled === true || fields.checklistPhotoEnabled === "true" || fields.checklistPhotoEnabled === "on";
+  const checklistDocumentEnabled = fields.checklistDocumentEnabled === true || fields.checklistDocumentEnabled === "true" || fields.checklistDocumentEnabled === "on";
   const checklist = String(fields.checklist || "")
     .split("\n")
     .map((label, index) => ({
@@ -12,6 +13,8 @@ export function buildTaskPayload({ profile, businessId, assigneeIds, fields, par
       completed: false,
       evidenceFileId: null,
       evidenceUrl: null,
+      evidenceType: null,
+      evidenceFileName: null,
       evidenceAt: null,
     }))
     .filter((item) => item.label);
@@ -28,6 +31,7 @@ export function buildTaskPayload({ profile, businessId, assigneeIds, fields, par
     reportFormat: fields.reportFormat || "written",
     evidenceRequired: fields.evidenceRequired || "none",
     checklistPhotoEnabled,
+    checklistDocumentEnabled,
     attachmentUrl: String(fields.attachmentUrl || "").trim(),
     assignedTo,
     assignedBy: profile.uid,
@@ -37,7 +41,7 @@ export function buildTaskPayload({ profile, businessId, assigneeIds, fields, par
     timeStatus: getTimeStatus({ deadline, status }),
     checklist,
     checklistByUser: Object.fromEntries(assignedTo.map((id) => [id, checklist.map((item) => ({ ...item, completed: false }))])),
-    evidenceByUser: Object.fromEntries(assignedTo.map((id) => [id, { evidenceUrl: null, evidenceFileId: null, evidenceAt: null }])),
+    evidenceByUser: Object.fromEntries(assignedTo.map((id) => [id, { evidenceUrl: null, evidenceFileId: null, evidenceType: null, evidenceFileName: null, evidenceAt: null }])),
     progressByUser: Object.fromEntries(assignedTo.map((id) => [id, 0])),
   };
 }

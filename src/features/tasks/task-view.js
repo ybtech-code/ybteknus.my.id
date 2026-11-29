@@ -31,6 +31,34 @@ import { NOTIFICATION_TYPES, notifySafe } from "../notifications/notification-se
 import { createTaskForAssignees } from "./task-service.js";
 import { canManageBusinessPermission } from "../permissions/permission-service.js";
 
+const DOCUMENT_MIME_TYPES = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+const DOCUMENT_ACCEPT = DOCUMENT_MIME_TYPES.join(",");
+
+function isDocumentFile(file) {
+  if (!file) return false;
+  if (DOCUMENT_MIME_TYPES.includes(file.type)) return true;
+  return /\.(pdf|doc|docx)$/i.test(file.name || "");
+}
+
+function evidenceKind(item) {
+  return item?.evidenceType === "raw" ? "document" : "photo";
+}
+
+function hasEvidenceOfType(item, kind) {
+  if (!item?.evidenceFileId) return false;
+  return evidenceKind(item) === kind;
+}
+
+function checklistHasEvidence(checklist, kind) {
+  return Boolean(checklist.length) && checklist.every((item) => kind === "either" ? Boolean(item.evidenceFileId) : hasEvidenceOfType(item, kind));
+}
+
+function evidenceLinkMarkup(item, label) {
+  if (!item?.evidenceFileId) return "";
+  const name = item.evidenceFileName || "Dokumen bukti";
+  return `<button class="secondary-button task-evidence-file" type="button" data-file-access="${escapeHtml(item.evidenceFileId)}">Buka ${escapeHtml(label || name)}</button>`;
+}
+
 function taskPageHeaderMarkup({ canCreateTask }) {
   return `<header class="task-page-head">
     <div>
@@ -288,14 +316,21 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
     const editable = started && !locked;
     const allChecked = checklist.length ? checklist.every((item) => item.completed) : true;
     const taskEvidence = task.evidenceByUser?.[profile.uid] || null;
-    const taskPhotoUrl = safeUrl(taskEvidence?.evidenceUrl);
+    const taskPhotoUrl = evidenceKind(taskEvidence) === "photo" ? safeUrl(taskEvidence?.evidenceUrl) : "";
+    const taskDocument = evidenceKind(taskEvidence) === "document" ? taskEvidence : null;
     const photoRequired = task.evidenceRequired === "photo";
-    const photosOk = !photoRequired || Boolean(taskPhotoUrl) || (checklist.length ? checklist.every((item) => Boolean(item.evidenceFileId)) : false);
-    const showTaskEvidence = photoRequired || task.reportFormat === "photo";
+    const documentRequired = task.evidenceRequired === "document";
+    const eitherRequired = task.evidenceRequired === "either";
+    const photosOk = !photoRequired || Boolean(taskPhotoUrl) || checklistHasEvidence(checklist, "photo");
+    const documentsOk = !documentRequired || Boolean(taskDocument?.evidenceFileId) || checklistHasEvidence(checklist, "document");
+    const eitherOk = !eitherRequired || Boolean(taskPhotoUrl) || Boolean(taskDocument?.evidenceFileId) || checklistHasEvidence(checklist, "either");
+    const evidenceOk = photosOk && documentsOk && eitherOk;
+    const showTaskPhoto = photoRequired || eitherRequired || task.reportFormat === "photo";
+    const showTaskDocument = documentRequired || eitherRequired || task.reportFormat === "document";
     const writtenRequired = ["written", "mixed"].includes(task.reportFormat);
-    const canComplete = task.status === "in-progress" && allChecked && photosOk;
+    const canComplete = task.status === "in-progress" && allChecked && evidenceOk;
     const canSubmit = ["completed", "revision"].includes(task.status)
-      && photosOk
+      && evidenceOk
       && (!writtenRequired || Boolean(overlay.querySelector("[data-detail-report]")?.value.trim()));
     const messageElement = overlay.querySelector(".task-detail-message");
     const message = messageElement?.textContent || "";
@@ -308,8 +343,15 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
         ${task.instructions ? `<p class="task-instructions"><strong>Instruksi:</strong> ${escapeHtml(task.instructions)}</p>` : ""}
         ${safeUrl(task.attachmentUrl) ? `<p><a href="${safeUrl(task.attachmentUrl)}" target="_blank" rel="noopener noreferrer">Lampiran tugas</a></p>` : ""}
         <h4>Checklist</h4>
-        ${checklist.length ? `<div class="task-detail-checklist">${checklist.map((item) => `<div class="task-detail-item"><label><input type="checkbox" data-detail-check="${item.id}" ${item.completed ? "checked" : ""} ${editable ? "" : "disabled"} />${escapeHtml(item.label)}</label>${task.checklistPhotoEnabled ? `<div class="task-detail-item-evidence">${item.evidenceUrl && safeUrl(item.evidenceUrl) ? `<img src="${safeUrl(item.evidenceUrl)}" alt="Bukti ${escapeHtml(item.label)}" />` : ""}<button class="secondary-button" type="button" data-detail-upload="${item.id}" ${editable ? "" : "disabled"}>${item.evidenceFileId ? "Ganti foto" : "Upload foto"}</button><input type="file" accept="image/*" hidden data-detail-file="${item.id}" /></div>` : ""}</div>`).join("")}</div>` : `<p class="task-empty">Tugas ini tidak memiliki checklist.</p>`}
-        ${showTaskEvidence ? `<div class="field"><label for="detail-evidence">Foto bukti tugas ${photoRequired ? "(wajib)" : "(opsional)"}</label>${taskPhotoUrl ? `<div class="task-report-photos"><img src="${taskPhotoUrl}" alt="Foto bukti tugas" /></div>` : ""}<button class="secondary-button" type="button" data-detail-evidence-upload ${editable ? "" : "disabled"}>${taskPhotoUrl ? "Ganti foto" : "Upload foto"}</button><input id="detail-evidence" type="file" accept="image/*" hidden data-detail-evidence-file /><small class="field-hint" data-detail-evidence-hint>JPG/PNG, maksimal 10 MB.</small></div>` : ""}
+        ${checklist.length ? `<div class="task-detail-checklist">${checklist.map((item) => {
+          const itemPhotoUrl = evidenceKind(item) === "photo" ? safeUrl(item.evidenceUrl) : "";
+          const itemDocument = evidenceKind(item) === "document" ? item : null;
+          const showItemPhoto = Boolean(task.checklistPhotoEnabled);
+          const showItemDocument = Boolean(task.checklistDocumentEnabled);
+          return `<div class="task-detail-item"><label><input type="checkbox" data-detail-check="${item.id}" ${item.completed ? "checked" : ""} ${editable ? "" : "disabled"} />${escapeHtml(item.label)}</label>${showItemPhoto || showItemDocument ? `<div class="task-detail-item-evidence">${itemPhotoUrl ? `<img src="${itemPhotoUrl}" alt="Bukti ${escapeHtml(item.label)}" />` : ""}${itemDocument ? evidenceLinkMarkup(itemDocument, `dokumen ${item.label}`) : ""}${showItemPhoto ? `<button class="secondary-button" type="button" data-detail-upload="${item.id}" ${editable ? "" : "disabled"}>${item.evidenceFileId && evidenceKind(item) === "photo" ? "Ganti foto" : "Upload foto"}</button><input type="file" accept="image/*" hidden data-detail-file="${item.id}" />` : ""}${showItemDocument ? `<button class="secondary-button" type="button" data-detail-upload-document="${item.id}" ${editable ? "" : "disabled"}>${item.evidenceFileId && evidenceKind(item) === "document" ? "Ganti dokumen" : "Upload dokumen"}</button><input type="file" accept="${DOCUMENT_ACCEPT}" hidden data-detail-document-file="${item.id}" />` : ""}</div>` : ""}</div>`;
+        }).join("")}</div>` : `<p class="task-empty">Tugas ini tidak memiliki checklist.</p>`}
+        ${showTaskPhoto ? `<div class="field"><label for="detail-evidence">Foto bukti tugas ${photoRequired ? "(wajib)" : eitherRequired ? "(wajib salah satu)" : "(opsional)"}</label>${taskPhotoUrl ? `<div class="task-report-photos"><img src="${taskPhotoUrl}" alt="Foto bukti tugas" /></div>` : ""}<button class="secondary-button" type="button" data-detail-evidence-upload ${editable ? "" : "disabled"}>${taskPhotoUrl ? "Ganti foto" : "Upload foto"}</button><input id="detail-evidence" type="file" accept="image/*" hidden data-detail-evidence-file /><small class="field-hint" data-detail-evidence-hint>JPG/PNG, maksimal 10 MB.</small></div>` : ""}
+        ${showTaskDocument ? `<div class="field"><label for="detail-document-evidence">Dokumen bukti tugas ${documentRequired ? "(wajib)" : eitherRequired ? "(wajib salah satu)" : "(opsional)"}</label>${taskDocument ? `<div class="task-evidence-file-wrap">${evidenceLinkMarkup(taskDocument, taskDocument.evidenceFileName || "Dokumen bukti")}</div>` : ""}<button class="secondary-button" type="button" data-detail-document-upload ${editable ? "" : "disabled"}>${taskDocument ? "Ganti dokumen" : "Upload dokumen"}</button><input id="detail-document-evidence" type="file" accept="${DOCUMENT_ACCEPT}" hidden data-detail-document-file data-detail-document-standalone /><small class="field-hint" data-detail-document-hint>PDF/DOC/DOCX, maksimal 10 MB.</small></div>` : ""}
         <div class="field"><label for="detail-report">Laporan pekerjaan ${writtenRequired ? "(wajib)" : "(opsional)"}</label><textarea id="detail-report" data-detail-report rows="4" placeholder="Tuliskan hasil pekerjaan Anda">${escapeHtml(report?.description || "")}</textarea></div>
         <p class="task-detail-message ${messageTone}" role="status">${escapeHtml(message)}</p>
         <div class="task-detail-actions">
@@ -317,8 +359,8 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
           ${task.status === "in-progress" ? `<button class="primary-button" data-detail-complete ${canComplete ? "" : "disabled"}>Selesaikan tugas</button>` : ""}
           ${["completed", "revision"].includes(task.status) ? `<button class="primary-button" data-detail-submit ${canSubmit ? "" : "disabled"}>${task.status === "revision" ? "Kirim ulang tugas" : "Submit tugas"}</button>` : ""}
         </div>
-        ${task.status === "in-progress" && !canComplete ? `<p class="field-hint">${!allChecked ? "Centang semua checklist. " : ""}${photoRequired ? "Unggah foto bukti tugas. " : ""}Lalu klik selesaikan tugas.</p>` : ""}
-        ${["completed", "revision"].includes(task.status) && !canSubmit && photoRequired && !photosOk ? `<p class="field-hint">Unggah foto bukti tugas sebelum submit.</p>` : ""}
+        ${task.status === "in-progress" && !canComplete ? `<p class="field-hint">${!allChecked ? "Centang semua checklist. " : ""}${photoRequired && !photosOk ? "Unggah foto bukti tugas. " : ""}${documentRequired && !documentsOk ? "Unggah dokumen bukti tugas. " : ""}${eitherRequired && !eitherOk ? "Unggah foto atau dokumen bukti tugas. " : ""}Lalu klik selesaikan tugas.</p>` : ""}
+        ${["completed", "revision"].includes(task.status) && !canSubmit && !evidenceOk ? `<p class="field-hint">${photoRequired ? "Unggah foto bukti tugas. " : documentRequired ? "Unggah dokumen bukti tugas. " : "Unggah foto atau dokumen bukti tugas. "}Lalu submit kembali.</p>` : ""}
         ${locked ? `<p class="field-hint">Checklist terkunci setelah tugas disubmit. Jika diminta revisi, checklist dapat diubah kembali.</p>` : ""}
         ${report ? `<p class="field-hint">Laporan terakhir: ${escapeHtml(report.status)}${report.reviewNote ? ` · ${escapeHtml(report.reviewNote)}` : ""}</p>` : ""}
       </div>
@@ -388,7 +430,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
         });
         const source = current.checklistByUser?.[profile.uid] || current.checklist || [];
         const checklist = source.map((item) => item.id === itemId
-          ? { ...item, evidenceFileId: metadata?.id || null, evidenceUrl: uploaded.secure_url, evidenceAt: getJakartaISO() }
+          ? { ...item, evidenceFileId: metadata?.id || null, evidenceUrl: uploaded.secure_url, evidenceType: "image", evidenceFileName: file.name, evidenceAt: getJakartaISO() }
           : item);
         await updateTaskAndDailyReports(current.id, { checklistByUser: { ...(current.checklistByUser || {}), [profile.uid]: checklist } });
         logAuditSafe({ profile, action: "file_uploaded", targetType: "file", targetId: metadata?.id || null, businessId: current.businessId, metadata: { taskId: current.id, checklistItemId: itemId } });
@@ -443,7 +485,7 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
         await updateTaskAndDailyReports(current.id, {
           evidenceByUser: {
             ...(current.evidenceByUser || {}),
-            [profile.uid]: { evidenceUrl: uploaded.secure_url, evidenceFileId: metadata?.id || null, evidenceAt: getJakartaISO() },
+            [profile.uid]: { evidenceUrl: uploaded.secure_url, evidenceFileId: metadata?.id || null, evidenceType: "image", evidenceFileName: file.name, evidenceAt: getJakartaISO() },
           },
         });
         logAuditSafe({ profile, action: "file_uploaded", targetType: "file", targetId: metadata?.id || null, businessId: current.businessId, metadata: { taskId: current.id, category: "task-evidence" } });
@@ -452,6 +494,117 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
       } catch (error) { setMessage(error.message); }
       finally { input.disabled = false; input.value = ""; restore(); }
     });
+
+    overlay.querySelectorAll("[data-detail-upload-document]").forEach((button) => button.addEventListener("click", () => {
+      overlay.querySelector(`[data-detail-document-file="${button.dataset.detailUploadDocument}"]`)?.click();
+    }));
+    overlay.querySelectorAll("[data-detail-document-file]:not([data-detail-document-standalone])").forEach((input) => input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      const itemId = input.dataset.detailDocumentFile;
+      const current = snapshot().task;
+      if (!file || !itemId || !current || current.status === "assigned" || ["submitted", "approved"].includes(current.status)) return;
+      if (!isDocumentFile(file) || file.size > 10 * 1024 * 1024) {
+        setMessage("Hanya PDF/DOC/DOCX dengan ukuran maksimal 10 MB.");
+        input.value = "";
+        return;
+      }
+      const button = overlay.querySelector(`[data-detail-upload-document="${itemId}"]`);
+      const restore = setBusy(button, "Mengunggah 0%");
+      input.disabled = true;
+      try {
+        const signature = await requestUploadSignature({ taskId: current.id, fileName: file.name, resourceType: "raw", checklistItemId: itemId });
+        const uploaded = await uploadFileToCloudinary({
+          file,
+          signature,
+          folder: signature.folder,
+          publicId: signature.public_id,
+          onProgress: (progress) => updateBusyLabel(button, `Mengunggah ${progress}%`),
+        });
+        const metadata = await recordFileMetadata({
+          fileName: file.name,
+          resourceType: "raw",
+          format: file.name.split(".").pop() || "",
+          publicId: signature.public_id,
+          secureUrl: uploaded.secure_url,
+          organizationId: current.organizationId,
+          businessId: current.businessId,
+          category: `task-evidence:${itemId}`,
+          access: "private",
+          targetType: "taskReport",
+          targetId: current.id,
+        });
+        const source = current.checklistByUser?.[profile.uid] || current.checklist || [];
+        const checklist = source.map((item) => item.id === itemId
+          ? { ...item, evidenceFileId: metadata?.id || null, evidenceUrl: "", evidenceType: "raw", evidenceFileName: file.name, evidenceAt: getJakartaISO() }
+          : item);
+        await updateTaskAndDailyReports(current.id, { checklistByUser: { ...(current.checklistByUser || {}), [profile.uid]: checklist } });
+        logAuditSafe({ profile, action: "file_uploaded", targetType: "file", targetId: metadata?.id || null, businessId: current.businessId, metadata: { taskId: current.id, checklistItemId: itemId, resourceType: "raw" } });
+        await refresh();
+      } catch (error) { setMessage(error.message); }
+      finally { input.disabled = false; input.value = ""; restore(); }
+    }));
+
+    overlay.querySelector("[data-detail-document-upload]")?.addEventListener("click", () => {
+      overlay.querySelector("[data-detail-document-standalone]")?.click();
+    });
+    overlay.querySelector("[data-detail-document-standalone]")?.addEventListener("change", async () => {
+      const input = overlay.querySelector("[data-detail-document-standalone]");
+      const file = input.files?.[0];
+      const current = snapshot().task;
+      if (!file || !current || ["assigned", "submitted", "approved"].includes(current.status)) return;
+      if (!isDocumentFile(file) || file.size > 10 * 1024 * 1024) {
+        setMessage("Hanya PDF/DOC/DOCX dengan ukuran maksimal 10 MB.");
+        input.value = "";
+        return;
+      }
+      const button = overlay.querySelector("[data-detail-document-upload]");
+      const hint = overlay.querySelector("[data-detail-document-hint]");
+      const restore = setBusy(button, "Mengunggah 0%");
+      input.disabled = true;
+      hint.textContent = "Mengunggah dokumen... 0%";
+      try {
+        const signature = await requestUploadSignature({ taskId: current.id, fileName: file.name, resourceType: "raw" });
+        const uploaded = await uploadFileToCloudinary({
+          file,
+          signature,
+          folder: signature.folder,
+          publicId: signature.public_id,
+          onProgress: (progress) => {
+            hint.textContent = `Mengunggah dokumen... ${progress}%`;
+            updateBusyLabel(button, `Mengunggah ${progress}%`);
+          },
+        });
+        const metadata = await recordFileMetadata({
+          fileName: file.name,
+          resourceType: "raw",
+          format: file.name.split(".").pop() || "",
+          publicId: signature.public_id,
+          secureUrl: uploaded.secure_url,
+          organizationId: current.organizationId,
+          businessId: current.businessId,
+          category: "task-evidence",
+          access: "private",
+          targetType: "taskReport",
+          targetId: current.id,
+        });
+        await updateTaskAndDailyReports(current.id, {
+          evidenceByUser: {
+            ...(current.evidenceByUser || {}),
+            [profile.uid]: { evidenceUrl: "", evidenceFileId: metadata?.id || null, evidenceType: "raw", evidenceFileName: file.name, evidenceAt: getJakartaISO() },
+          },
+        });
+        logAuditSafe({ profile, action: "file_uploaded", targetType: "file", targetId: metadata?.id || null, businessId: current.businessId, metadata: { taskId: current.id, category: "task-evidence", resourceType: "raw" } });
+        hint.textContent = "Dokumen bukti tersimpan.";
+        await refresh();
+      } catch (error) { setMessage(error.message); }
+      finally { input.disabled = false; input.value = ""; restore(); }
+    });
+
+    overlay.querySelectorAll("[data-file-access]").forEach((button) => button.addEventListener("click", async () => {
+      try {
+        await openWithBusy(button, async () => (await requestFileAccess(button.dataset.fileAccess))?.url);
+      } catch (error) { setMessage(error.message); }
+    }));
 
     overlay.querySelector("[data-detail-complete]")?.addEventListener("click", async () => {
       const current = snapshot().task;
@@ -469,11 +622,12 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
       if (!current || !["completed", "revision"].includes(current.status) || !canSubmit) return;
       if (writtenRequired && !description) { setMessage("Laporan tertulis wajib diisi."); return; }
       const checklist = current.checklistByUser?.[profile.uid] || current.checklist || [];
-      const checklistEvidence = checklist.find((item) => item.evidenceUrl && safeUrl(item.evidenceUrl));
+      const checklistEvidence = checklist.find((item) => item.evidenceFileId);
       const standaloneEvidence = current.evidenceByUser?.[profile.uid];
-      const evidence = checklistEvidence || (safeUrl(standaloneEvidence?.evidenceUrl)
-        ? { evidenceUrl: standaloneEvidence.evidenceUrl, evidenceFileId: standaloneEvidence.evidenceFileId }
-        : null);
+      const evidence = checklistEvidence?.evidenceFileId
+        ? checklistEvidence
+        : standaloneEvidence?.evidenceFileId ? standaloneEvidence : null;
+      const evidenceUrl = evidence && evidenceKind(evidence) !== "document" ? safeUrl(evidence.evidenceUrl) : "";
       const submitButton = overlay.querySelector("[data-detail-submit]");
       const restoreSubmit = setBusy(submitButton, "Mengirim tugas...");
       setMessage("");
@@ -488,8 +642,9 @@ function openTaskDetail({ profile, taskId, getSnapshot, reload, onClose, detailM
             businessId: current.businessId,
             userId: profile.uid,
             description,
-            evidenceUrl: evidence ? safeUrl(evidence.evidenceUrl) : "",
+            evidenceUrl,
             fileMetadataId: evidence?.evidenceFileId || null,
+            evidenceFileName: evidence?.evidenceType === "raw" ? (evidence.evidenceFileName || null) : null,
             checklist,
           });
         }
@@ -558,7 +713,7 @@ function managerTaskDetailMarkup({ task, tasks, reports, profile, businessMap, c
     ? `<div class="task-children"><div class="task-children-head"><strong>Subtugas</strong><span>${approvedChildren}/${children.length} disetujui · ${progress}%</span></div><div class="task-child-progress"><i style="width:${progress}%"></i></div>${children.map((child) => `<div class="task-child-row"><span>${escapeHtml(child.title)}</span><b class="task-status ${child.status}">${taskStatusLabel(child.status, isTaskOverdue(child))}</b></div>`).join("")}</div>`
     : `<p class="task-empty">Belum ada subtugas.</p>`;
   const checklistMarkup = checklist.length
-    ? `<div class="task-detail-checklist">${checklist.map((item) => `<div class="task-detail-item"><label><input type="checkbox" disabled ${item.completed ? "checked" : ""} />${escapeHtml(item.label)}</label>${task.checklistPhotoEnabled && item.evidenceUrl && safeUrl(item.evidenceUrl) ? `<div class="task-detail-item-evidence"><img src="${safeUrl(item.evidenceUrl)}" alt="Bukti ${escapeHtml(item.label)}" /></div>` : ""}</div>`).join("")}</div>`
+    ? `<div class="task-detail-checklist">${checklist.map((item) => `<div class="task-detail-item"><label><input type="checkbox" disabled ${item.completed ? "checked" : ""} />${escapeHtml(item.label)}</label>${(task.checklistPhotoEnabled && evidenceKind(item) !== "document" && safeUrl(item.evidenceUrl)) || (task.checklistDocumentEnabled && item.evidenceType === "raw" && item.evidenceFileId) ? `<div class="task-detail-item-evidence">${evidenceKind(item) === "document" ? evidenceLinkMarkup(item, `dokumen ${item.label}`) : `<img src="${safeUrl(item.evidenceUrl)}" alt="Bukti ${escapeHtml(item.label)}" />`}</div>` : ""}</div>`).join("")}</div>`
     : `<p class="task-empty">Tugas ini tidak memiliki checklist.</p>`;
   const reportsMarkup = taskReports.length
     ? taskReports.map((item) => reportRow(item, canReview(item.businessId || task.businessId))).join("")
@@ -601,7 +756,7 @@ function managerTaskDetailMarkup({ task, tasks, reports, profile, businessMap, c
 }
 
 function taskFormMarkup() {
-  return `<form class="task-form"><h3>Buat tugas</h3><div class="field"><label for="task-business">Bisnis</label><select id="task-business" name="businessId" required><option value="">Memuat bisnis...</option></select></div><div class="field"><label>Penerima <span>(karyawan sesuai bisnis)</span></label><div class="task-assignee-list" id="task-assignees"><p class="task-empty">Memuat karyawan...</p></div></div><div class="field"><label for="task-category">Kategori</label><div class="task-category-row"><select id="task-category" name="category">${DEFAULT_TASK_CATEGORIES.map((category) => `<option>${category}</option>`).join("")}</select><button class="secondary-button" type="button" data-add-category hidden>Kategori baru</button></div></div><div class="field"><label for="task-name">Judul tugas</label><input id="task-name" name="title" placeholder="Contoh: Inventory check" required /></div><div class="field"><label for="task-description">Deskripsi</label><textarea id="task-description" name="description" rows="3" required></textarea></div><div class="field"><label for="task-instructions">Instruksi kerja <span>(opsional)</span></label><textarea id="task-instructions" name="instructions" rows="2" placeholder="Langkah-langkah penting"></textarea></div><div class="task-form-grid"><div class="field"><label for="task-report-format">Format laporan</label><select id="task-report-format" name="reportFormat"><option value="written">Laporan tertulis</option><option value="checklist">Checklist</option><option value="photo">Bukti foto</option><option value="document">Bukti dokumen</option><option value="mixed">Kombinasi</option></select></div><div class="field"><label for="task-evidence-required">Persyaratan bukti</label><select id="task-evidence-required" name="evidenceRequired"><option value="none">Tidak wajib</option><option value="photo">Foto wajib</option><option value="document">Dokumen wajib</option><option value="either">Foto atau dokumen</option></select></div></div><div class="field"><label class="task-checklist-photo-toggle"><input type="checkbox" name="checklistPhotoEnabled" value="on" />Izinkan upload foto pada setiap item checklist</label></div><div class="field"><label for="task-attachment">Lampiran URL <span>(opsional)</span></label><input id="task-attachment" name="attachmentUrl" type="url" placeholder="https://..." /></div><div class="task-form-grid"><div class="field"><label for="task-deadline">Deadline</label><input id="task-deadline" name="deadline" type="datetime-local" value="${getDateKey()}T17:00" required /></div><div class="field"><label for="task-priority">Prioritas</label><select id="task-priority" name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></div></div><div class="field"><label for="task-checklist">Checklist <span>(satu item per baris)</span></label><textarea id="task-checklist" name="checklist" rows="3" placeholder="Periksa stok\nFoto rak"></textarea></div><p class="task-message" role="status"></p><p class="task-error" role="alert"></p><button class="primary-button" type="submit">Buat tugas <span>→</span></button></form>`;
+  return `<form class="task-form"><h3>Buat tugas</h3><div class="field"><label for="task-business">Bisnis</label><select id="task-business" name="businessId" required><option value="">Memuat bisnis...</option></select></div><div class="field"><label>Penerima <span>(karyawan sesuai bisnis)</span></label><div class="task-assignee-list" id="task-assignees"><p class="task-empty">Memuat karyawan...</p></div></div><div class="field"><label for="task-category">Kategori</label><div class="task-category-row"><select id="task-category" name="category">${DEFAULT_TASK_CATEGORIES.map((category) => `<option>${category}</option>`).join("")}</select><button class="secondary-button" type="button" data-add-category hidden>Kategori baru</button></div></div><div class="field"><label for="task-name">Judul tugas</label><input id="task-name" name="title" placeholder="Contoh: Inventory check" required /></div><div class="field"><label for="task-description">Deskripsi</label><textarea id="task-description" name="description" rows="3" required></textarea></div><div class="field"><label for="task-instructions">Instruksi kerja <span>(opsional)</span></label><textarea id="task-instructions" name="instructions" rows="2" placeholder="Langkah-langkah penting"></textarea></div><div class="task-form-grid"><div class="field"><label for="task-report-format">Format laporan</label><select id="task-report-format" name="reportFormat"><option value="written">Laporan tertulis</option><option value="checklist">Checklist</option><option value="photo">Bukti foto</option><option value="document">Bukti dokumen</option><option value="mixed">Kombinasi</option></select></div><div class="field"><label for="task-evidence-required">Persyaratan bukti</label><select id="task-evidence-required" name="evidenceRequired"><option value="none">Tidak wajib</option><option value="photo">Foto wajib</option><option value="document">Dokumen wajib</option><option value="either">Foto atau dokumen</option></select></div></div><div class="field"><label class="task-checklist-photo-toggle"><input type="checkbox" name="checklistPhotoEnabled" value="on" />Izinkan upload foto pada setiap item checklist</label><label class="task-checklist-photo-toggle"><input type="checkbox" name="checklistDocumentEnabled" value="on" />Izinkan upload dokumen pada setiap item checklist</label></div><div class="field"><label for="task-attachment">Lampiran URL <span>(opsional)</span></label><input id="task-attachment" name="attachmentUrl" type="url" placeholder="https://..." /></div><div class="task-form-grid"><div class="field"><label for="task-deadline">Deadline</label><input id="task-deadline" name="deadline" type="datetime-local" value="${getDateKey()}T17:00" required /></div><div class="field"><label for="task-priority">Prioritas</label><select id="task-priority" name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></div></div><div class="field"><label for="task-checklist">Checklist <span>(satu item per baris)</span></label><textarea id="task-checklist" name="checklist" rows="3" placeholder="Periksa stok\nFoto rak"></textarea></div><p class="task-message" role="status"></p><p class="task-error" role="alert"></p><button class="primary-button" type="submit">Buat tugas <span>→</span></button></form>`;
 }
 
 async function setupTaskForm(overlay, profile, canManage, reload, { onCreated = null } = {}) {
@@ -820,16 +975,19 @@ function reportRow(report, canReview = false) {
   const checklistMarkup = checklist.length
     ? `<div class="task-report-checklist">${checklist.map((item) => `<span>${item.completed ? "✓" : "○"} ${escapeHtml(item.label)}</span>`).join("")}</div>`
     : "";
-  const photos = checklist.map((item) => item.evidenceUrl).filter((url) => safeUrl(url)).map((url) => safeUrl(url));
+  const photos = checklist.filter((item) => evidenceKind(item) !== "document").map((item) => safeUrl(item.evidenceUrl)).filter(Boolean);
   const mainPhoto = safeUrl(report.evidenceUrl);
   if (mainPhoto && !photos.includes(mainPhoto)) photos.unshift(mainPhoto);
   const thumbnails = photos.length
     ? `<div class="task-report-photos">${photos.map((url) => `<img src="${escapeHtml(url)}" alt="Bukti pekerjaan" />`).join("")}</div>`
     : "";
-  const photoButton = photos.length || report.fileMetadataId
+  const documentIds = new Set(checklist.filter((item) => item.evidenceType === "raw" && item.evidenceFileId).map((item) => item.evidenceFileId));
+  if (report.fileMetadataId && !mainPhoto) documentIds.add(report.fileMetadataId);
+  const documentButtons = [...documentIds].map((fileId) => `<button class="secondary-button" type="button" data-file-access="${escapeHtml(fileId)}">Buka dokumen</button>`).join("");
+  const photoButton = photos.length
     ? `<button class="secondary-button" type="button" data-report-photos="${report.id}">Cek foto</button>`
     : "";
-  return `<div class="task-report-row"><div class="task-report-head"><span>Laporan: ${escapeHtml(report.description)}</span><b>${report.status}</b></div>${checklistMarkup}${thumbnails}<div class="task-report-actions">${photoButton}${report.fileMetadataId ? `<button class="secondary-button" data-file-access="${report.fileMetadataId}">Buka aman</button>` : ""}${reviewActions}</div></div>`;
+  return `<div class="task-report-row"><div class="task-report-head"><span>Laporan: ${escapeHtml(report.description)}</span><b>${report.status}</b></div>${checklistMarkup}${thumbnails}<div class="task-report-actions">${photoButton}${documentButtons}${reviewActions}</div></div>`;
 }
 
 async function syncParentProgress(parentId, tasks, profile) {

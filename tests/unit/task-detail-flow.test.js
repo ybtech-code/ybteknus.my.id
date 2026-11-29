@@ -30,7 +30,7 @@ describe("task detail flow", () => {
     expect(view).toContain("data-detail-upload");
     expect(view).toContain('const photoRequired = task.evidenceRequired === "photo";');
     expect(view).toContain('const writtenRequired = ["written", "mixed"].includes(task.reportFormat)');
-    expect(view).toContain("const canComplete = task.status === \"in-progress\" && allChecked && photosOk");
+    expect(view).toContain("const canComplete = task.status === \"in-progress\" && allChecked && evidenceOk");
     expect(view).toContain("const canSubmit = [\"completed\", \"revision\"].includes(task.status)");
     expect(view).toContain("Laporan tertulis wajib diisi.");
   });
@@ -59,11 +59,11 @@ describe("task detail flow", () => {
   it("supports a standalone evidence photo even without a checklist", () => {
     expect(view).toContain('const photoRequired = task.evidenceRequired === "photo";');
     expect(view).toContain("Boolean(taskPhotoUrl)");
-    expect(view).toContain("&& photosOk");
+    expect(view).toContain("&& evidenceOk");
     expect(view).toContain("data-detail-evidence-upload");
     expect(view).toContain("[data-detail-evidence-file]");
     expect(view).toContain("evidenceByUser:");
-    expect(view).toContain("const evidence = checklistEvidence || (safeUrl(standaloneEvidence?.evidenceUrl)");
+    expect(view).toContain("const checklistEvidence = checklist.find((item) => item.evidenceFileId);");
     expect(payload).toContain("evidenceByUser:");
   });
 
@@ -84,5 +84,29 @@ describe("task detail flow", () => {
     expect(dailyView).toContain("await reviewTaskReport(");
     expect(dailyView).toContain("data-task-subtask-submit");
     expect(css).toContain(".daily-report-check-item img");
+  });
+
+  it("supports document evidence like photo evidence for checklist and standalone tasks", async () => {
+    const { buildTaskPayload } = await import("../../src/features/tasks/task-payload.js");
+    const result = buildTaskPayload({
+      profile: { uid: "owner1", organizationId: "org1" },
+      businessId: "b1",
+      assigneeIds: ["u1"],
+      fields: { title: "Tugas", checklist: "Satu", checklistDocumentEnabled: "on", evidenceRequired: "document" },
+    });
+    expect(result.checklistDocumentEnabled).toBe(true);
+    expect(result.checklistByUser.u1[0]).toMatchObject({ evidenceFileId: null, evidenceUrl: null, evidenceType: null, evidenceFileName: null });
+    expect(payload).toContain("checklistDocumentEnabled");
+    expect(view).toContain('const documentRequired = task.evidenceRequired === "document";');
+    expect(view).toContain('const eitherRequired = task.evidenceRequired === "either";');
+    expect(view).toContain('checklistHasEvidence(checklist, "document")');
+    expect(view).toContain("data-detail-upload-document");
+    expect(view).toContain("data-detail-document-standalone");
+    expect(view).toContain('resourceType: "raw"');
+    expect(view).toContain('evidenceType: "raw"');
+    expect(view).toContain("Hanya PDF/DOC/DOCX dengan ukuran maksimal 10 MB.");
+    expect(view).toContain("Buka dokumen");
+    expect((view.match(/overlay\.querySelectorAll\("\[data-file-access\]"\)/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(css).toContain(".task-evidence-file-wrap");
   });
 });
