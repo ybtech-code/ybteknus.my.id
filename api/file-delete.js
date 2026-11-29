@@ -29,7 +29,11 @@ export default async function handler(req, res) {
 
   if (!isCloudinaryConfigured()) return sendJson(res, 503, { error: "Cloudinary belum dikonfigurasi." });
   configureCloudinary();
-  const result = await cloudinary.uploader.destroy(file.cloudinaryPublicId);
+  const resourceType = file.resourceType === "raw" ? "raw" : "image";
+  const result = await cloudinary.uploader.destroy(file.cloudinaryPublicId, { resource_type: resourceType });
+  if (!["ok", "not found"].includes(result?.result)) {
+    return sendJson(res, 502, { error: "Gagal menghapus file di Cloudinary.", result: result?.result });
+  }
   const nowIso = jakartaNow();
   await db.collection("files").doc(fileId).delete();
   await db.collection("auditLogs").add({
@@ -41,8 +45,8 @@ export default async function handler(req, res) {
     action: "file_deleted",
     targetType: "file",
     targetId: fileId,
-    metadata: { fileName: file.fileName, publicId: file.cloudinaryPublicId },
+    metadata: { fileName: file.fileName, publicId: file.cloudinaryPublicId, resourceType },
     timestamp: nowIso,
   });
-  return sendJson(res, 200, { result: result.result, fileId });
+  return sendJson(res, 200, { result: result.result, fileId, resourceType });
 }

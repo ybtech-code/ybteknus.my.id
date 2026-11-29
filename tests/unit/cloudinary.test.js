@@ -38,7 +38,9 @@ describe("Cloudinary wiring", () => {
   });
 
   it("deletes the Firestore metadata together with the Cloudinary asset", () => {
-    expect(remove).toContain('cloudinary.uploader.destroy(file.cloudinaryPublicId)');
+    expect(remove).toContain('const resourceType = file.resourceType === "raw" ? "raw" : "image"');
+    expect(remove).toContain('cloudinary.uploader.destroy(file.cloudinaryPublicId, { resource_type: resourceType })');
+    expect(remove).toContain('["ok", "not found"].includes(result?.result)');
     expect(remove).toContain('db.collection("files").doc(fileId).delete()');
     expect(remove).not.toContain('status: "deleted"');
     expect(remove).toContain('action: "file_deleted"');
@@ -54,6 +56,14 @@ describe("Cloudinary wiring", () => {
   it("sends api_key for signed uploads", () => {
     expect(cloudinary).toContain("apiKey: process.env.CLOUDINARY_API_KEY");
     expect(uploadService).toContain('formData.append("api_key", signature.apiKey)');
+  });
+
+  it("uses the raw download endpoint for private document files", () => {
+    expect(access).toContain("cloudinary.utils.private_download_url(");
+    expect(access).toContain('const resourceType = file.resourceType === "raw" ? "raw" : "image"');
+    expect(access).toContain("resource_type: resourceType");
+    expect(access).toContain("expires_at: expiresAt");
+    expect(access).not.toContain('cloudinary.utils.private_download_url(file.cloudinaryPublicId, file.format || "", { expires_at: expiresAt })');
   });
 
   it("reports upload progress", () => {

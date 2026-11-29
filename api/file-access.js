@@ -30,6 +30,11 @@ export default async function handler(req, res) {
   if (!isCloudinaryConfigured()) return sendJson(res, 503, { error: "Cloudinary belum dikonfigurasi." });
   configureCloudinary();
   const expiresAt = Math.floor(Date.now() / 1000) + 600;
-  const url = cloudinary.utils.private_download_url(file.cloudinaryPublicId, file.format || "", { expires_at: expiresAt });
-  return sendJson(res, 200, { url, access: "private", expiresAt });
+  const resourceType = file.resourceType === "raw" ? "raw" : "image";
+  const url = cloudinary.utils.private_download_url(file.cloudinaryPublicId, file.format || "", {
+    expires_at: expiresAt,
+    resource_type: resourceType,
+    type: "upload",
+  });
+  return sendJson(res, 200, { url, access: "private", expiresAt, resourceType });
 }
