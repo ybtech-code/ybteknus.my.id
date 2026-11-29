@@ -44,6 +44,7 @@ svg { width: 17px; height: 17px; stroke-width: 1.8; }
 .avatar { width: 31px; height: 31px; border-radius: 50%; background: #d6e6ac; color: #293522; display: grid; place-items: center; font-size: 10px; font-weight: 700; }
 .content-wrap { min-width: 0; flex: 1; }
 .topbar { height: 77px; border-bottom: 1px solid #dfe4dc; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(22px, 4vw, 64px); background: #f4f6f1; }
+@media (min-width: 721px) { .topbar { position: sticky; top: 0; z-index: 18; box-shadow: 0 6px 14px rgba(24,34,37,.08); } }
 .breadcrumb, .topbar-actions, .date-filter, .metric-head, .metric-foot, .panel-heading, .chart-legend { display: flex; align-items: center; }
 .breadcrumb { gap: 10px; color: #8a9492; font-size: 11px; }
 .breadcrumb strong { color: #202b2c; font-weight: 600; }

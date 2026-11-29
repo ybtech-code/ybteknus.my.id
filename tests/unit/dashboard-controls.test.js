@@ -47,6 +47,12 @@ describe("dashboard control wiring", () => {
     expect(main).not.toContain('${profile?.role === "owner" ? "06" : "04"}');
   });
 
+  it("sticks the dashboard topbar on desktop and keeps the mobile rule", () => {
+    expect(css).toContain("@media (min-width: 721px) { .topbar { position: sticky; top: 0; z-index: 18; box-shadow: 0 6px 14px rgba(24,34,37,.08); } }");
+    expect(css).toContain(".topbar { position: sticky; top: 0; z-index: 18; }");
+    expect(css).toContain(".sidebar { position: fixed; z-index: 20;");
+  });
+
   it("uses a time-aware greeting for all dashboards", () => {
     expect(main).not.toContain("Good morning");
     expect((main.match(/\$\{getGreeting\(\)\},<br>/g) || []).length).toBe(3);
