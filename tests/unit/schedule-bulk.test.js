@@ -124,6 +124,18 @@ describe("bulk schedule assignment wiring", () => {
     expect(view).toContain("assignmentBusinessId = assignmentBusinessSelect.value || \"\"");
     expect(view).not.toContain("await load();");
   });
+
+  it("opens the owner schedule workspace as a page with drawers", () => {
+    expect(view).toContain("function schedulePageMarkup()");
+    expect(view).toContain("function scheduleModalMarkup()");
+    expect(view).toContain("data-schedule-open-shift");
+    expect(view).toContain("data-schedule-open-assignment");
+    expect(view).toContain("schedule-drawer-scrim");
+    expect(main).toContain("async function renderSchedulePage(profile)");
+    expect(main).toContain('if (profile.role === "owner") renderSchedulePage(profile);');
+    expect(main).toContain("pageMode: true");
+    expect(main).toContain("activeSchedulePage?.close()");
+  });
 });
 
 describe("employee schedule viewer", () => {
