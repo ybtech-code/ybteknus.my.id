@@ -36,7 +36,7 @@ export function renderAuthScreen(app, { onAuthenticated } = {}) {
           <div class="field"><label for="auth-password">Password</label><div class="password-control"><input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Minimal 6 karakter" required minlength="6" /><button class="password-toggle" type="button" data-password-toggle="auth-password" aria-label="Lihat password" aria-pressed="false">Lihat</button></div></div>
           <button class="auth-link password-reset" type="button">Lupa password?</button>
           <div class="field field-register"><label for="auth-password-confirmation">Konfirmasi password</label><div class="password-control"><input id="auth-password-confirmation" name="passwordConfirmation" type="password" autocomplete="new-password" placeholder="Ulangi password" minlength="6" /><button class="password-toggle" type="button" data-password-toggle="auth-password-confirmation" aria-label="Lihat konfirmasi password" aria-pressed="false">Lihat</button></div></div>
-          <div class="field field-register"><label for="auth-business">Pilih bisnis</label><select id="auth-business" name="businessId" required><option value="">Memuat bisnis aktif...</option></select></div>
+          <div class="field field-register"><label for="auth-business">Pilih tempatmu bekerja</label><select id="auth-business" name="businessId" required><option value="">Memuat bisnis aktif...</option></select></div>
           <p class="auth-error" id="auth-error" role="alert"></p>
           ${authNotice ? `<p class="auth-notice" role="status">${escapeHtml(authNotice)}</p>` : ""}
           <button class="primary-button auth-submit" type="submit"><span id="auth-submit-label">Masuk</span><span class="button-arrow">→</span></button>
@@ -101,7 +101,7 @@ export function renderAuthScreen(app, { onAuthenticated } = {}) {
 
   unsubscribeBusinesses = watchOpenBusinesses((businesses) => {
     businessSelect.innerHTML = businesses.length
-      ? `<option value="">Pilih bisnis tujuan</option>${businesses.map((business) => `<option value="${business.id}">${business.name}${business.city ? ` · ${business.city}` : ""}</option>`).join("")}`
+      ? `<option value="">Pilih tempatmu bekerja</option>${businesses.map((business) => `<option value="${business.id}">${business.name}${business.city ? ` · ${business.city}` : ""}</option>`).join("")}`
       : `<option value="">Belum ada bisnis yang menerima pendaftaran</option>`;
     businessSelect.dataset.businesses = JSON.stringify(businesses);
   }, (loadError) => {
@@ -140,7 +140,7 @@ export function renderAuthScreen(app, { onAuthenticated } = {}) {
       if (mode === "register") {
         const businesses = JSON.parse(businessSelect.dataset.businesses || "[]");
         const business = businesses.find((item) => item.id === data.businessId);
-        if (!business) throw new Error("Pilih bisnis tujuan terlebih dahulu.");
+        if (!business) throw new Error("Pilih tempatmu bekerja terlebih dahulu.");
         setAuthNotice("Pendaftaran berhasil. Akun Anda menunggu persetujuan Owner.");
         await registerEmployee({ ...data, business });
       }
