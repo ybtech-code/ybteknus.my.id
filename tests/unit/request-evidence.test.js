@@ -45,7 +45,7 @@ describe("request evidence photo", () => {
 
   it("scopes request upload signatures to the active actor organization and business", () => {
     expect(uploadApi).toContain("const requestId = String(body.requestId");
-    expect(uploadApi).toContain("[taskId, reportId, requestId].filter(Boolean).length !== 1");
+    expect(uploadApi).toContain("[taskId, reportId, requestId, announcementId].filter(Boolean).length !== 1");
     expect(uploadApi).toContain("if (requestId) {");
     expect(uploadApi).toContain("actor.organizationId !== organizationId");
     expect(uploadApi).toContain("(actor.businessIds || []).includes(businessId)");

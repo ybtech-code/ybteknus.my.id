@@ -16,13 +16,14 @@ export default async function handler(req, res) {
   const taskId = String(body.taskId || "").trim();
   const reportId = String(body.reportId || "").trim();
   const requestId = String(body.requestId || "").trim().slice(0, 80);
+  const announcementId = String(body.announcementId || "").trim().slice(0, 80);
   const organizationId = String(body.organizationId || "").trim();
   const businessId = String(body.businessId || "").trim();
   const fileName = String(body.fileName || "").trim().slice(0, 120);
   const checklistItemId = String(body.checklistItemId || "").trim().slice(0, 80);
   const resourceType = body.resourceType === "raw" ? "raw" : body.resourceType === "image" ? "image" : null;
-  if ([taskId, reportId, requestId].filter(Boolean).length !== 1 || !fileName || !resourceType) {
-    return sendJson(res, 400, { error: "taskId, reportId, atau requestId, fileName, dan resourceType wajib diisi." });
+  if ([taskId, reportId, requestId, announcementId].filter(Boolean).length !== 1 || !fileName || !resourceType) {
+    return sendJson(res, 400, { error: "taskId, reportId, requestId, atau announcementId, fileName, dan resourceType wajib diisi." });
   }
 
   if (!isCloudinaryConfigured()) return sendJson(res, 503, { error: "Cloudinary belum dikonfigurasi." });
@@ -57,6 +58,19 @@ export default async function handler(req, res) {
     const folder = `requests/${uid}`;
     const signature = await generateUploadSignature({ publicId, folder, resourceType });
     return sendJson(res, 200, { ...signature, requestId, fileName });
+  }
+
+  if (announcementId) {
+    if (!organizationId) return sendJson(res, 400, { error: "organizationId wajib diisi." });
+    if (actor.role !== "owner") return sendJson(res, 403, { error: "Hanya owner yang dapat mengunggah gambar pengumuman." });
+    if (actor.organizationId !== organizationId) return sendJson(res, 403, { error: "Organisasi di luar jangkauan." });
+    const announcementSnapshot = await db.collection("announcements").doc(announcementId).get();
+    if (!announcementSnapshot.exists) return sendJson(res, 404, { error: "Pengumuman tidak ditemukan." });
+    if (announcementSnapshot.data().organizationId !== organizationId) return sendJson(res, 403, { error: "Pengumuman di luar jangkauan." });
+    const publicId = `announcements/${uid}/${announcementId}/${fileName}`.replace(/[^a-zA-Z0-9/_-]/g, "_");
+    const folder = `announcements/${organizationId}/${uid}`;
+    const signature = await generateUploadSignature({ publicId, folder, resourceType });
+    return sendJson(res, 200, { ...signature, announcementId, fileName });
   }
 
   const reportSnapshot = await db.collection("dailyReports").doc(reportId).get();

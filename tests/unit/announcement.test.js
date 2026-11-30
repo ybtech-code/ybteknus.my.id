@@ -10,7 +10,7 @@ const rules = read("../../firestore.rules");
 const main = read("../../src/main.js");
 const view = read("../../src/features/announcements/announcement-view.js");
 const service = read("../../src/features/announcements/announcement-service.js");
-const uploadApi = read("../../api/announcement-upload.js");
+const uploadApi = read("../../api/file-upload.js");
 const uploadService = read("../../src/features/files/file-upload-service.js");
 const audit = read("../../api/audit-log.js");
 const css = read("../../src/styles/main.css");
@@ -38,9 +38,10 @@ describe("announcement data layer", () => {
   });
 
   it("uses owner-only upload signatures and audit actions", () => {
+    expect(uploadApi).toContain("announcementId");
     expect(uploadApi).toContain('actor.role !== "owner"');
     expect(uploadApi).toContain('db.collection("announcements")');
-    expect(uploadService).toContain('post("/api/announcement-upload"');
+    expect(uploadService).toContain('post("/api/file-upload", { announcementId');
     expect(audit).toContain('"announcement_created", "announcement_updated", "announcement_deleted"');
     expect(service).toContain('targetType: "announcement"');
     expect(service).toContain("announcement_created");

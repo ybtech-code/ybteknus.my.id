@@ -38,7 +38,7 @@ export async function requestRequestEvidenceSignature({ requestId, organizationI
 }
 
 export async function requestAnnouncementUploadSignature({ announcementId, organizationId, fileName }) {
-  return post("/api/announcement-upload", { announcementId, organizationId, fileName, resourceType: "image" });
+  return post("/api/file-upload", { announcementId, organizationId, fileName, resourceType: "image" });
 }
 
 export function recordFileMetadata(payload) {
