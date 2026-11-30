@@ -672,3 +672,66 @@ body.schedule-drawer-open { overflow: hidden; }
   .report-overlay.report-page .report-modal-head h2, .daily-report-overlay.daily-report-page .daily-report-head h2 { font-size: 24px; }
   .daily-report-overlay.daily-report-page .daily-report-toolbar { grid-template-columns: 1fr !important; }
 }
+
+.announcement-page-dashboard { max-width: 1600px; }
+.announcement-overlay { position: fixed; inset: 0; z-index: var(--z-modal); background: rgba(24,34,37,.65); display: grid; place-items: center; padding: 20px; }
+.announcement-modal { position: relative; background: #f4f6f1; width: min(100%, 560px); max-height: 92vh; max-height: 92dvh; overflow: auto; padding: 30px; box-shadow: 0 20px 60px rgba(24,34,37,.25); }
+.announcement-modal-image { width: min(100%, 820px); background: transparent; box-shadow: none; padding: 20px; }
+.announcement-close { position: absolute; top: 8px; right: 8px; }
+.announcement-popup-image { display: block; max-width: 100%; max-height: 70vh; max-height: 70dvh; margin: 0 auto; object-fit: contain; }
+.announcement-text-box { border: 1px solid #dfe4dc; background: #fff; padding: 24px; }
+.announcement-text-box h2 { font-size: 26px; letter-spacing: -.03em; color: #263538; margin: 8px 0 12px; }
+.announcement-text-box p:last-child { color: #4b5a5c; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+body:has(.announcement-overlay:not(.announcement-page)) { overflow: hidden; }
+
+.announcement-overlay.announcement-page { position: static; inset: auto; z-index: auto; background: transparent; display: block; padding: 0; place-items: initial; }
+.announcement-overlay.announcement-page .announcement-modal { width: 100%; max-width: none; min-height: 0; max-height: none; overflow: visible; padding: 0; box-shadow: none; background: transparent; }
+.announcement-overlay.announcement-page .announcement-modal-head { position: static; margin: 0; padding: 0 0 18px; background: transparent; }
+.announcement-overlay.announcement-page .announcement-modal-head h2 { font-size: clamp(28px, 3vw, 42px); }
+.announcement-page-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); gap: 20px; align-items: start; }
+.announcement-message { min-height: 0; color: #62801c; font-size: 11px; margin: 0 0 12px; }
+.announcement-message:empty { display: none; }
+.announcement-message.is-error { color: #bd5f49; }
+.announcement-list-panel, .announcement-form { min-width: 0; border: 1px solid #dfe4dc; background: #fff; padding: 18px; }
+.announcement-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #e7ece5; padding-bottom: 12px; }
+.announcement-panel-head h3 { font-size: 14px; margin: 0; }
+.announcement-panel-head span { color: #899392; font-size: 10px; }
+.announcement-list { display: grid; gap: 10px; max-height: calc(100vh - 280px); overflow: auto; overscroll-behavior: contain; padding: 12px 4px 0 0; }
+.announcement-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1px solid #dfe4dc; background: #fff; padding: 13px; }
+.announcement-row-mark { display: grid; place-items: center; width: 36px; height: 36px; background: #eef3e4; color: #526c15; font-size: 9px; font-weight: 700; }
+.announcement-row-copy { min-width: 0; }
+.announcement-row-copy strong, .announcement-row-copy span, .announcement-row-copy small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.announcement-row-copy strong { color: #263538; font-size: 12px; }
+.announcement-row-copy span { color: #667371; font-size: 10px; margin-top: 4px; }
+.announcement-row-copy small { color: #899392; font-size: 9px; margin-top: 4px; }
+.announcement-row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.announcement-row-actions button { padding: 7px 9px; font-size: 9px; }
+.announcement-error { grid-column: 2 / -1; color: #bd5f49; font-size: 10px; margin: 0; }
+.announcement-form-grid { display: grid; gap: 12px; }
+.announcement-employee-list { max-height: 180px; overflow: auto; border: 1px solid #d9e0d8; padding: 8px; }
+.announcement-employee-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; color: #263538; font-size: 11px; }
+.announcement-employee-choice input { width: auto !important; }
+.announcement-weekdays { display: flex; flex-wrap: wrap; gap: 8px; }
+.announcement-weekdays label { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dfe4dc; background: #f9faf7; padding: 6px 8px; color: #4b5a5c; font-size: 10px; }
+.announcement-weekdays input { width: auto !important; }
+.announcement-image-preview img { display: block; max-width: 100%; max-height: 160px; object-fit: contain; border: 1px solid #dfe4dc; background: #fff; }
+.announcement-image-preview small { display: block; color: #899392; font-size: 9px; margin-top: 4px; overflow-wrap: anywhere; }
+.announcement-form-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+@media (max-width: 1100px) {
+  .announcement-page-grid { grid-template-columns: 1fr; }
+  .announcement-overlay.announcement-page .announcement-list { max-height: none; overflow: visible; }
+}
+@media (max-width: 720px) {
+  .announcement-overlay:not(.announcement-page) { padding: 0; place-items: stretch; }
+  .announcement-overlay:not(.announcement-page) .announcement-modal { width: 100%; max-width: none; min-height: 100vh; min-height: 100dvh; max-height: none; overscroll-behavior: contain; padding: max(24px, env(safe-area-inset-top, 0px)) max(var(--modal-gutter), env(safe-area-inset-right, 0px)) max(40px, env(safe-area-inset-bottom, 0px)) max(var(--modal-gutter), env(safe-area-inset-left, 0px)); }
+  .announcement-overlay.announcement-page { padding: 0; }
+  .announcement-overlay.announcement-page .announcement-modal { padding: 0; }
+  .announcement-overlay.announcement-page .announcement-modal-head h2 { font-size: 24px; }
+  .announcement-close { width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 24px !important; }
+  .announcement-row { grid-template-columns: 31px minmax(0, 1fr); }
+  .announcement-row-actions, .announcement-error { grid-column: 2; justify-content: flex-start; }
+  .announcement-row-actions button { min-height: 44px; font-size: 11px; }
+  .announcement-form-actions button { width: 100%; justify-content: space-between; min-height: 44px; font-size: 11px; }
+  .announcement-weekdays label { min-height: 44px; font-size: 11px; }
+}
+

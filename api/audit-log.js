@@ -23,6 +23,7 @@ const ALLOWED_ACTIONS = new Set([
   "attendance_corrected", "attendance_recorded", "overtime_reviewed",
   "offschedule_overtime_auto_created", "offschedule_reviewed",
   "offsite_auto_created", "offsite_reviewed",
+  "announcement_created", "announcement_updated", "announcement_deleted",
 ]);
 const EMPLOYEE_ACTIONS = new Set([
   "login", "logout",

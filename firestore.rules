@@ -349,6 +349,30 @@ service cloud.firestore {
         && sameOrganization(resource.data.organizationId);
     }
 
+    match /announcements/{announcementId} {
+      allow read: if isOwner() && sameOrganization(resource.data.organizationId)
+        || (activeUser()
+          && currentUser().role == "employee"
+          && resource.data.status == "active"
+          && sameOrganization(resource.data.organizationId)
+          && ((resource.data.audience == "all"
+              && resource.data.businessId in currentUser().businessIds)
+            || (resource.data.audience == "selected"
+              && currentUser().uid in resource.data.targetUserIds)));
+      allow create: if isOwner()
+        && sameOrganization(request.resource.data.organizationId);
+      allow update: if isOwner()
+        && sameOrganization(resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        || (activeUser()
+          && currentUser().role == "employee"
+          && sameOrganization(resource.data.organizationId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["seenBy", "updatedAt"])
+          && currentUser().uid in request.resource.data.seenBy);
+      allow delete: if isOwner()
+        && sameOrganization(resource.data.organizationId);
+    }
+
     match /{collection}/{documentId} {
       allow read, create, update, delete: if false;
     }

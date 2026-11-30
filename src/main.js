@@ -25,6 +25,7 @@ import { initNotificationBadges, stopNotificationBadges } from "./features/notif
 import { openProfileEditor } from "./features/employees/profile-editor.js";
 import { profileAvatarContent, profileAvatarMarkup, profileIdentityMarkup, profileInitials, profileRoleLabel } from "./features/users/profile-identity.js";
 import { openFileManager } from "./features/files/file-view.js";
+import { openAnnouncementManager, showEmployeeAnnouncements } from "./features/announcements/index.js";
 import { switchOrganization } from "./features/organization/organization-service.js";
 import { syncDeadlineNotifications } from "./features/notifications/notification-service.js";
 import { logAuditSafe } from "./features/audit-trail/index.js";
@@ -34,7 +35,7 @@ import { formatInAppZone, getDateKey, getGreeting } from "./lib/utils/time.js";
 import { setRegionBusy } from "./lib/utils/html.js";
 import { pickActiveSchedule } from "./features/schedules/schedule-calculations.js";
 import { can as hasPermission, canAny as hasAnyPermission } from "./features/permissions/permission-service.js";
-import { createIcons, Menu, X, ChevronDown, Bell, LayoutDashboard, Building2, Users, UserCog, FileText, CalendarDays, Clock3, ClipboardCheck, FileBarChart2, Settings2, ArrowUpRight, ArrowDownRight, MoreHorizontal, MapPin, Check, AlertCircle, CircleDashed, Search, Plus, LogOut, ShieldCheck, FolderOpen } from "lucide";
+import { createIcons, Menu, X, ChevronDown, Bell, LayoutDashboard, Building2, Users, UserCog, FileText, CalendarDays, Clock3, ClipboardCheck, FileBarChart2, Settings2, ArrowUpRight, ArrowDownRight, MoreHorizontal, MapPin, Check, AlertCircle, CircleDashed, Search, Plus, LogOut, ShieldCheck, FolderOpen, Megaphone } from "lucide";
 
 const app = document.querySelector("#app");
 const auditedLogins = new Set();
@@ -59,6 +60,9 @@ let activeReportPage = null;
 let reportPageRequest = 0;
 let activeDailyReportPage = null;
 let dailyReportPageRequest = 0;
+let activeAnnouncementPage = null;
+let announcementPageRequest = 0;
+const announcementSessions = new Set();
 let stopLocationStatusWatcher = null;
 
 function renderDashboard(profile) {
@@ -107,6 +111,7 @@ function renderOwnerDashboard(profile) {
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
+        <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
@@ -243,6 +248,7 @@ function renderOwnerDashboard(profile) {
     if (profile.role === "owner") openLocationSettings({ profile });
   });
   document.querySelector("[data-open-audit]")?.addEventListener("click", (event) => { event.preventDefault(); openAuditViewer({ profile }); });
+  document.querySelectorAll("[data-open-announcements]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); if (profile.role === "owner") renderAnnouncementPage(profile); }));
   document.querySelectorAll("[data-open-reports]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderReportPage(profile); }));
   document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderDailyReportPage(profile); }));
   document.querySelector("[data-open-files]")?.addEventListener("click", (event) => { event.preventDefault(); openFileManager({ profile }); });
@@ -307,6 +313,7 @@ function workspaceNavMarkup(profile, activeKey) {
     link({ key: "reports", href: "#reports", icon: "file-bar-chart-2", label: "Laporan", trigger: "data-open-reports" }),
     link({ key: "daily-report", href: "#daily-report", icon: "file-text", label: "Laporan harian", trigger: "data-open-daily-report" }),
     link({ key: "audit", href: "#audit", icon: "shield-check", label: "Audit trail", trigger: "data-open-audit" }),
+    link({ key: "announcements", href: "#announcements", icon: "megaphone", label: "Pengumuman", trigger: "data-open-announcements" }),
     `<div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>`,
     link({ key: "files", href: "#files", icon: "folder-open", label: "File", trigger: "data-open-files" }),
   ].join("");
@@ -378,10 +385,13 @@ function wireWorkspacePageNav(profile, activeKey) {
       taskPageRequest += 1;
       schedulePageRequest += 1;
       attendanceMapRequest += 1;
+      announcementPageRequest += 1;
       activeReportPage?.close();
       activeReportPage = null;
       activeDailyReportPage?.close();
       activeDailyReportPage = null;
+      activeAnnouncementPage?.close();
+      activeAnnouncementPage = null;
       activeTaskPage?.close();
       activeTaskPage = null;
       activeSchedulePage?.close();
@@ -465,6 +475,36 @@ async function renderDailyReportPage(profile) {
   activeDailyReportPage = handle;
 }
 
+async function renderAnnouncementPage(profile) {
+  if (profile.role !== "owner") return;
+  const requestId = ++announcementPageRequest;
+  activeAnnouncementPage?.close();
+  activeAnnouncementPage = null;
+  activeReportPage?.close();
+  activeReportPage = null;
+  activeDailyReportPage?.close();
+  activeDailyReportPage = null;
+  const main = renderWorkspacePage(profile, {
+    activeKey: "announcements",
+    breadcrumb: "Pengumuman",
+    mainClass: "announcement-page-dashboard",
+    mainId: "announcements",
+    content: `<div class="role-empty-state"><strong>Memuat pengumuman...</strong><span>Menyiapkan daftar dan form pengumuman.</span></div>`,
+    onScopeChange: () => renderAnnouncementPage(profile),
+  });
+  const handle = await openAnnouncementManager({
+    profile,
+    mount: main,
+    pageMode: true,
+    onClose: () => { if (activeAnnouncementPage === handle) activeAnnouncementPage = null; },
+  });
+  if (requestId !== announcementPageRequest) {
+    handle?.close();
+    return;
+  }
+  activeAnnouncementPage = handle;
+}
+
 async function renderTaskPage(profile) {
   const requestId = ++taskPageRequest;
   app.innerHTML = `
@@ -491,6 +531,7 @@ async function renderTaskPage(profile) {
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
+        <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
@@ -574,6 +615,7 @@ async function renderSchedulePage(profile) {
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
+        <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
@@ -659,6 +701,7 @@ async function renderAttendanceMapPage(profile) {
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
+        <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
         <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
@@ -1089,7 +1132,7 @@ function wireProfileEditor(profile) {
 }
 
 function renderDashboardIcons() {
-  createIcons({ icons: { Menu, X, ChevronDown, Bell, LayoutDashboard, Building2, Users, UserCog, FileText, CalendarDays, Clock3, ClipboardCheck, FileBarChart2, Settings2, ArrowUpRight, ArrowDownRight, MoreHorizontal, MapPin, Check, AlertCircle, CircleDashed, Search, Plus, LogOut, ShieldCheck, FolderOpen } });
+  createIcons({ icons: { Menu, X, ChevronDown, Bell, LayoutDashboard, Building2, Users, UserCog, FileText, CalendarDays, Clock3, ClipboardCheck, FileBarChart2, Settings2, ArrowUpRight, ArrowDownRight, MoreHorizontal, MapPin, Check, AlertCircle, CircleDashed, Search, Plus, LogOut, ShieldCheck, FolderOpen, Megaphone } });
 }
 
 function updateDashboardDateLabels(dateKey) {
@@ -1222,6 +1265,10 @@ async function resolveSession(profile) {
     auditedLogins.add(profile.uid);
     logAuditSafe({ profile, action: "login", targetType: "user", targetId: profile.uid });
   }
+  if (profile.role === "employee" && !announcementSessions.has(profile.uid)) {
+    announcementSessions.add(profile.uid);
+    showEmployeeAnnouncements(profile);
+  }
   renderDashboard(profile);
 }
 
@@ -1229,6 +1276,7 @@ subscribeToAuth(async (user) => {
   stopProfileStatusWatcher();
   if (!user) {
     stopNotificationBadges();
+    announcementSessions.clear();
     stopLocationTracking({ clearRemote: true });
     stopLocationStatusWatcher?.();
     stopLocationStatusWatcher = null;

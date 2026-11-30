@@ -44,6 +44,7 @@ export const COLLECTIONS = Object.freeze({
   OVERTIME: "overtime",
   FILES: "files",
   TASK_CATEGORIES: "taskCategories",
+  ANNOUNCEMENTS: "announcements",
 });
 
 export async function getUserProfile(uid) {
@@ -816,6 +817,74 @@ export async function listDailyReportsForOrganization(organizationId, reportDate
   return result.docs.map((item) => ({ id: item.id, ...item.data() }));
 }
 
+export async function createAnnouncement(record) {
+  const reference = await addDoc(collection(db, COLLECTIONS.ANNOUNCEMENTS), {
+    ...record,
+    seenBy: [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return { id: reference.id, ...record, seenBy: [] };
+}
+
+export async function updateAnnouncement(announcementId, changes) {
+  await updateDoc(doc(db, COLLECTIONS.ANNOUNCEMENTS, announcementId), {
+    ...changes,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteAnnouncement(announcementId) {
+  await deleteDoc(doc(db, COLLECTIONS.ANNOUNCEMENTS, announcementId));
+}
+
+export async function markAnnouncementSeen(announcementId, userId) {
+  await updateDoc(doc(db, COLLECTIONS.ANNOUNCEMENTS, announcementId), {
+    seenBy: arrayUnion(userId),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function listAnnouncementsForOrganization(organizationId, max = MAX_LIST) {
+  const result = await getDocs(query(
+    collection(db, COLLECTIONS.ANNOUNCEMENTS),
+    where("organizationId", "==", organizationId),
+    orderBy("createdAt", "desc"),
+    limit(max),
+  ));
+  return result.docs.map((item) => ({ id: item.id, ...item.data() }));
+}
+
+export async function listAnnouncementsForUser(userId, organizationId, businessIds = [], max = MAX_LIST) {
+  const collectionRef = collection(db, COLLECTIONS.ANNOUNCEMENTS);
+  const common = [
+    where("organizationId", "==", organizationId),
+    where("status", "==", "active"),
+  ];
+  const queries = businessIds.map((businessId) => query(
+    collectionRef,
+    ...common,
+    where("audience", "==", "all"),
+    where("businessId", "==", businessId),
+    orderBy("createdAt", "desc"),
+    limit(max),
+  ));
+  queries.push(query(
+    collectionRef,
+    ...common,
+    where("audience", "==", "selected"),
+    where("targetUserIds", "array-contains", userId),
+    orderBy("createdAt", "desc"),
+    limit(max),
+  ));
+  const snapshots = await Promise.all(queries.map((item) => getDocs(item).catch(() => null)));
+  const records = new Map();
+  snapshots.filter(Boolean).forEach((snapshot) => {
+    snapshot.docs.forEach((item) => records.set(item.id, { id: item.id, ...item.data() }));
+  });
+  return [...records.values()];
+}
+
 export async function syncDailyReportTask({ taskId, task = {}, userId = null, reportId = null, reportStatus = null }) {
   const users = [...new Set([...(task.assignedTo || []), userId].filter(Boolean))];
   if (!users.length) return;
@@ -900,3 +969,4 @@ export async function reviewTaskReport(reportId, changes) {
     updatedAt: serverTimestamp(),
   });
 }
+

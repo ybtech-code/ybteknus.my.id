@@ -74,4 +74,14 @@ describe("Firestore rules isolation clauses", () => {
     expect(rules).toContain("ownUser(userId)\n          && request.resource.data.role == 'employee'\n          && request.resource.data.status == 'pending'");
     expect(rules).toContain("allow read: if ownUser(userId)");
   });
+
+  it("scopes announcement reads and limits employee writes to seenBy", () => {
+    expect(rules).toContain("match /announcements/{announcementId}");
+    expect(rules).toContain("currentUser().role == \"employee\"");
+    expect(rules).toContain("resource.data.businessId in currentUser().businessIds");
+    expect(rules).toContain("currentUser().uid in resource.data.targetUserIds");
+    expect(rules).toContain('affectedKeys().hasOnly(["seenBy", "updatedAt"])');
+    expect(rules).toContain("allow create: if isOwner()");
+    expect(rules).toContain("allow delete: if isOwner()");
+  });
 });
