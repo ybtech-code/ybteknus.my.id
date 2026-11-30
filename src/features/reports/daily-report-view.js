@@ -45,12 +45,17 @@ const TASK_STATUS_LABELS = Object.freeze({
   archived: "Diarsipkan",
 });
 
-export async function openDailyReportViewer({ profile }) {
+export async function openDailyReportViewer({ profile, mount = null, pageMode = false, initialBusinessId = "", onClose = null }) {
   const reviewMode = profile.role === "owner" || (profile.role === "admin" && can(profile, "reviewSubmissions"));
   const overlay = document.createElement("div");
-  overlay.className = "daily-report-overlay";
-  overlay.innerHTML = `<section class="daily-report-modal" role="dialog" aria-modal="true" aria-labelledby="daily-report-title"><div class="daily-report-head"><div><p class="eyebrow">DAILY REPORT</p><h2 id="daily-report-title">${reviewMode ? "Laporan harian tim" : "Laporan harian saya"}</h2><p>${reviewMode ? "Lihat dan tinjau laporan kerja harian per tanggal." : "Catat pekerjaan harian Anda. Tugas dengan deadline hari ini otomatis masuk."}</p></div><button class="icon-button daily-report-close" aria-label="Tutup">×</button></div><div class="daily-report-body"></div></section>`;
-  document.body.append(overlay);
+  overlay.className = pageMode ? "daily-report-overlay daily-report-page" : "daily-report-overlay";
+  overlay.innerHTML = `<section class="daily-report-modal${pageMode ? " daily-report-page-shell" : ""}" role="${pageMode ? "region" : "dialog"}"${pageMode ? "" : ' aria-modal="true"'} aria-labelledby="daily-report-title"><div class="daily-report-head"><div><p class="eyebrow">DAILY REPORT</p><h2 id="daily-report-title">${reviewMode ? "Laporan harian tim" : "Laporan harian saya"}</h2><p>${reviewMode ? "Lihat dan tinjau laporan kerja harian per tanggal." : "Catat pekerjaan harian Anda. Tugas dengan deadline hari ini otomatis masuk."}</p></div>${pageMode ? "" : '<button class="icon-button daily-report-close" aria-label="Tutup">×</button>'}</div><div class="daily-report-body"></div></section>`;
+  if (pageMode && mount) mount.innerHTML = "";
+  (mount || document.body).append(overlay);
+  const close = () => {
+    overlay.remove();
+    onClose?.();
+  };
   const photoViewer = document.createElement("div");
   photoViewer.className = "task-photo-viewer";
   photoViewer.hidden = true;
@@ -59,11 +64,12 @@ export async function openDailyReportViewer({ profile }) {
   const hidePhotoViewer = () => { photoViewer.hidden = true; photoViewer.querySelector(".task-photo-list").innerHTML = ""; };
   photoViewer.querySelector(".task-photo-close").addEventListener("click", hidePhotoViewer);
   photoViewer.addEventListener("click", (event) => { if (event.target === photoViewer) hidePhotoViewer(); });
-  overlay.querySelector(".daily-report-close").addEventListener("click", () => overlay.remove());
-  overlay.addEventListener("click", (event) => { if (event.target === overlay) overlay.remove(); });
+  overlay.querySelector(".daily-report-close")?.addEventListener("click", close);
+  overlay.addEventListener("click", (event) => { if (!pageMode && event.target === overlay) close(); });
   const body = overlay.querySelector(".daily-report-body");
-  if (reviewMode) await renderOwnerMode(body, profile, profile.role === "admin", photoViewer);
+  if (reviewMode) await renderOwnerMode(body, profile, profile.role === "admin", photoViewer, initialBusinessId);
   else await renderPersonalMode(body, profile);
+  return { close };
 }
 
 async function renderPersonalMode(body, profile) {
@@ -210,7 +216,7 @@ function bindPersonalEvents(body, profile, reportDate, report, apply) {
   }));
 }
 
-async function renderOwnerMode(body, profile, adminMode = false, photoViewer = null) {
+async function renderOwnerMode(body, profile, adminMode = false, photoViewer = null, initialBusinessId = "") {
   let reportDate = getDateKey();
   let businessId = "";
   let term = "";
@@ -224,7 +230,8 @@ async function renderOwnerMode(body, profile, adminMode = false, photoViewer = n
     ? (await Promise.all((profile.businessIds || []).map((id) => getBusiness(id).catch(() => null)))).filter(Boolean)
     : await listBusinessesForOrganization(profile.organizationId);
   const businessIds = businesses.filter((business) => business.status !== "inactive").map((business) => business.id);
-  const businessOptions = businesses.filter((business) => business.status !== "inactive").map((business) => `<option value="${business.id}">${escapeHtml(business.name)}</option>`).join("");
+  businessId = initialBusinessId && businessIds.includes(initialBusinessId) ? initialBusinessId : "";
+  const businessOptions = businesses.filter((business) => business.status !== "inactive").map((business) => `<option value="${business.id}"${business.id === businessId ? " selected" : ""}>${escapeHtml(business.name)}</option>`).join("");
 
   await reload();
   async function reload() {

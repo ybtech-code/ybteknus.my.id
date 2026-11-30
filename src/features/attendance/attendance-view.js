@@ -56,7 +56,7 @@ export async function openLocationSettings({ profile }) {
   });
 }
 
-export async function openAttendancePanel({ profile, focusType, onChange }) {
+export async function openAttendancePanel({ profile, focusType, onChange, onOpenDailyReport }) {
   const businessId = profile.businessIds?.[0];
   const overlay = createOverlay();
   overlay.innerHTML = `
@@ -116,7 +116,11 @@ export async function openAttendancePanel({ profile, focusType, onChange }) {
       overlay.querySelector(".attendance-error").textContent = error.message;
     }
   };
-  overlay.querySelector("[data-attendance-daily-report]")?.addEventListener("click", () => openDailyReportViewer({ profile }));
+  overlay.querySelector("[data-attendance-daily-report]")?.addEventListener("click", () => {
+    overlay.remove();
+    if (typeof onOpenDailyReport === "function") onOpenDailyReport();
+    else openDailyReportViewer({ profile });
+  });
   attendanceButtons.forEach((button) => button.addEventListener("click", async () => {
     const error = overlay.querySelector(".attendance-error");
     const type = button.dataset.attendanceType;

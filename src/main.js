@@ -55,6 +55,10 @@ let activeSchedulePage = null;
 let schedulePageRequest = 0;
 let activeAttendanceMap = null;
 let attendanceMapRequest = 0;
+let activeReportPage = null;
+let reportPageRequest = 0;
+let activeDailyReportPage = null;
+let dailyReportPageRequest = 0;
 let stopLocationStatusWatcher = null;
 
 function renderDashboard(profile) {
@@ -231,7 +235,7 @@ function renderOwnerDashboard(profile) {
   }));
   document.querySelector("[data-open-attendance]").addEventListener("click", (event) => {
     event.preventDefault();
-    if (profile.role === "employee") openAttendancePanel({ profile });
+    if (profile.role === "employee") openAttendancePanel({ profile, onOpenDailyReport: () => renderDailyReportPage(profile) });
     else if (profile.role === "owner") renderAttendanceMapPage(profile);
   });
   document.querySelector("[data-open-location]").addEventListener("click", (event) => {
@@ -239,13 +243,226 @@ function renderOwnerDashboard(profile) {
     if (profile.role === "owner") openLocationSettings({ profile });
   });
   document.querySelector("[data-open-audit]")?.addEventListener("click", (event) => { event.preventDefault(); openAuditViewer({ profile }); });
-  document.querySelectorAll("[data-open-reports]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); openReportViewer({ profile }); }));
-  document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); openDailyReportViewer({ profile }); }));
+  document.querySelectorAll("[data-open-reports]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderReportPage(profile); }));
+  document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderDailyReportPage(profile); }));
   document.querySelector("[data-open-files]")?.addEventListener("click", (event) => { event.preventDefault(); openFileManager({ profile }); });
   wireOrganizationSwitcher(profile);
   wireDateFilters(profile, () => refreshDashboard(profile));
   wireActivityFilter();
   document.querySelector("[data-sign-out]").addEventListener("click", () => signOutUser());
+}
+
+function workspaceNavLink({ key, href, icon, label, trigger = "", activeKey }) {
+  const active = key === activeKey ? " active" : "";
+  const triggerAttribute = trigger ? ` ${trigger}` : "";
+  return `<a class="nav-item${active}" href="${href}" data-page-key="${key}"${triggerAttribute}><i data-lucide="${icon}"></i><span>${label}</span></a>`;
+}
+
+function workspaceNavMarkup(profile, activeKey) {
+  const link = (item) => workspaceNavLink({ ...item, activeKey });
+  if (profile.role === "employee") {
+    return [
+      link({ key: "overview", href: "#overview", icon: "layout-dashboard", label: "Overview" }),
+      link({ key: "attendance", href: "#attendance", icon: "clock-3", label: "Absensi", trigger: "data-open-attendance" }),
+      link({ key: "employee-schedule", href: "#employee-schedule", icon: "calendar-days", label: "Jadwal", trigger: "data-open-employee-schedule" }),
+      link({ key: "requests", href: "#requests", icon: "file-text", label: "Pengajuan", trigger: "data-open-requests" }),
+      link({ key: "tasks", href: "#tasks", icon: "clipboard-check", label: "Tugas saya", trigger: "data-open-tasks" }),
+      link({ key: "daily-report", href: "#daily-report", icon: "file-text", label: "Laporan harian", trigger: "data-open-daily-report" }),
+    ].join("");
+  }
+
+  if (profile.role === "admin") {
+    const hasBusiness = (profile.businessIds || []).length > 0;
+    const canManageEmployees = hasPermission(profile, "manageEmployees");
+    const canReviewRequests = hasAnyPermission(profile, "approveLeave", "approveCorrections", "manageOvertime");
+    const canManageSchedules = hasPermission(profile, "manageSchedules");
+    const canManageTasks = hasAnyPermission(profile, "manageTasks", "reviewSubmissions");
+    const canViewReports = hasPermission(profile, "viewReports");
+    const canReviewDailyReports = hasAnyPermission(profile, "viewReports", "reviewSubmissions");
+    const canManageFiles = hasAnyPermission(profile, "viewReports", "manageTasks");
+    return [
+      link({ key: "overview", href: "#overview", icon: "layout-dashboard", label: "Overview" }),
+      canManageEmployees ? link({ key: "employees", href: "#people", icon: "users", label: "Karyawan", trigger: "data-open-employees" }) : "",
+      canReviewRequests ? link({ key: "requests", href: "#requests", icon: "file-text", label: "Pengajuan", trigger: "data-open-requests" }) : "",
+      canManageSchedules ? link({ key: "schedules", href: "#schedules", icon: "calendar-days", label: "Jadwal & shift", trigger: "data-open-schedules" }) : "",
+      canManageTasks ? link({ key: "tasks", href: "#tasks", icon: "clipboard-check", label: "Tugas", trigger: "data-open-tasks" }) : "",
+      canViewReports ? link({ key: "reports", href: "#reports", icon: "file-bar-chart-2", label: "Laporan", trigger: "data-open-reports" }) : "",
+      canReviewDailyReports ? link({ key: "daily-report", href: "#daily-report", icon: "file-text", label: "Laporan harian", trigger: "data-open-daily-report" }) : "",
+      hasBusiness ? link({ key: "audit", href: "#audit", icon: "shield-check", label: "Audit trail", trigger: "data-open-audit" }) : "",
+      canManageFiles ? link({ key: "files", href: "#files", icon: "folder-open", label: "File", trigger: "data-open-files" }) : "",
+    ].join("");
+  }
+
+  return [
+    link({ key: "overview", href: "#overview", icon: "layout-dashboard", label: "Overview" }),
+    link({ key: "businesses", href: "#businesses", icon: "building-2", label: "Bisnis", trigger: "data-open-businesses" }),
+    link({ key: "registrations", href: "#people", icon: "users", label: "Registrasi", trigger: "data-open-registrations" }),
+    link({ key: "employees", href: "#employees", icon: "users", label: "Karyawan", trigger: "data-open-employees-owner" }),
+    link({ key: "owners", href: "#owners", icon: "users", label: "Owners", trigger: "data-open-owners" }),
+    link({ key: "admins", href: "#admins", icon: "user-cog", label: "Admins", trigger: "data-open-admins" }),
+    link({ key: "requests", href: "#requests", icon: "file-text", label: "Pengajuan", trigger: "data-open-requests" }),
+    link({ key: "attendance", href: "#attendance", icon: "clock-3", label: "Tracking karyawan", trigger: "data-open-attendance" }),
+    link({ key: "schedules", href: "#schedules", icon: "calendar-days", label: "Jadwal & shift", trigger: "data-open-schedules" }),
+    link({ key: "tasks", href: "#tasks", icon: "clipboard-check", label: "Tugas", trigger: "data-open-tasks" }),
+    link({ key: "reports", href: "#reports", icon: "file-bar-chart-2", label: "Laporan", trigger: "data-open-reports" }),
+    link({ key: "daily-report", href: "#daily-report", icon: "file-text", label: "Laporan harian", trigger: "data-open-daily-report" }),
+    link({ key: "audit", href: "#audit", icon: "shield-check", label: "Audit trail", trigger: "data-open-audit" }),
+    `<div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>`,
+    link({ key: "files", href: "#files", icon: "folder-open", label: "File", trigger: "data-open-files" }),
+  ].join("");
+}
+
+function workspaceSelectMarkup(profile) {
+  if (profile.role === "employee") {
+    return `<div class="workspace-select"><span>MY WORKSPACE</span><div class="employee-business-label"><i data-lucide="building-2"></i> <span data-employee-business-sidebar>Bisnis sedang dimuat...</span></div></div>`;
+  }
+  const eyebrow = profile.role === "admin" ? "WORKSPACE ADMIN" : "WORKSPACE";
+  const label = profile.role === "admin" ? "Bisnis ditugaskan" : "Semua bisnis";
+  return `<div class="workspace-select"><span>${eyebrow}</span><button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>${label}</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div></div>`;
+}
+
+function renderWorkspacePage(profile, { activeKey, breadcrumb, mainClass, mainId, content = "", onScopeChange = null }) {
+  const bottomLocation = profile.role === "owner"
+    ? `<a class="nav-item" href="#settings" data-open-location><i data-lucide="settings-2"></i><span>Lokasi & radius</span></a>`
+    : "";
+  app.innerHTML = `
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        ${profileIdentityMarkup(profile)}
+        ${workspaceSelectMarkup(profile)}
+      </div>
+      <nav class="main-nav" aria-label="Navigasi utama">
+        ${workspaceNavMarkup(profile, activeKey)}
+      </nav>
+      <div class="sidebar-bottom">
+        ${bottomLocation}
+        <div class="profile-mini">
+          ${profileAvatarMarkup(profile, "avatar")}
+          <div><strong data-profile-name>${profile?.displayName || "User"}</strong><span data-profile-role>${profileRoleLabel(profile)}</span></div>
+          <button class="icon-button" data-sign-out aria-label="Keluar"><i data-lucide="log-out"></i></button>
+        </div>
+      </div>
+    </aside>
+    <div class="content-wrap">
+      <header class="topbar">
+        <button class="icon-button menu-trigger" data-sidebar-open aria-label="Buka menu"><i data-lucide="menu"></i></button>
+        <div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>${breadcrumb}</strong></div>
+        <div class="topbar-actions">
+          <button class="icon-button notification-button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
+          ${profileAvatarMarkup(profile, "avatar avatar-top")}
+        </div>
+      </header>
+      <main class="dashboard ${mainClass}" id="${mainId}">${content}</main>
+    </div>
+  </div>`;
+  renderDashboardIcons();
+  wireDashboardChrome();
+  wireProfileEditor(profile);
+  initNotificationBadges(profile);
+  wireWorkspacePageNav(profile, activeKey);
+  if (profile.role === "owner") wireOrganizationSwitcher(profile);
+  if (profile.role === "owner" || profile.role === "admin") wireBusinessSwitcher(profile, onScopeChange);
+  if (profile.role === "employee") loadEmployeeWorkspaceLabel(profile);
+  return document.querySelector(`#${mainId}`);
+}
+
+function wireWorkspacePageNav(profile, activeKey) {
+  document.querySelectorAll(".sidebar a.nav-item").forEach((item) => {
+    if (item.dataset.pageKey === activeKey) return;
+    item.addEventListener("click", (event) => {
+      event.preventDefault();
+      const trigger = [...item.attributes].map((attribute) => attribute.name).find((name) => name.startsWith("data-open-"));
+      reportPageRequest += 1;
+      dailyReportPageRequest += 1;
+      taskPageRequest += 1;
+      schedulePageRequest += 1;
+      attendanceMapRequest += 1;
+      activeReportPage?.close();
+      activeReportPage = null;
+      activeDailyReportPage?.close();
+      activeDailyReportPage = null;
+      activeTaskPage?.close();
+      activeTaskPage = null;
+      activeSchedulePage?.close();
+      activeSchedulePage = null;
+      activeAttendanceMap?.close();
+      activeAttendanceMap = null;
+      renderDashboard(profile);
+      if (trigger) requestAnimationFrame(() => document.querySelector(`[${trigger}]`)?.click());
+    });
+  });
+}
+
+async function loadEmployeeWorkspaceLabel(profile) {
+  const businessId = profile.businessIds?.[0];
+  if (!businessId) {
+    setEmployeeBusinessLabel("Belum ada bisnis");
+    return;
+  }
+  try {
+    const business = await getBusiness(businessId);
+    setEmployeeBusinessLabel(business?.name || "Bisnis aktif");
+  } catch {
+    setEmployeeBusinessLabel("Bisnis aktif");
+  }
+}
+
+async function renderReportPage(profile) {
+  if (profile.role !== "owner" && profile.role !== "admin") return;
+  const requestId = ++reportPageRequest;
+  activeReportPage?.close();
+  activeReportPage = null;
+  activeDailyReportPage?.close();
+  activeDailyReportPage = null;
+  const main = renderWorkspacePage(profile, {
+    activeKey: "reports",
+    breadcrumb: "Laporan",
+    mainClass: "report-page-dashboard",
+    mainId: "reports",
+    content: `<div class="role-empty-state"><strong>Memuat laporan...</strong><span>Menyiapkan filter dan data absensi.</span></div>`,
+    onScopeChange: () => renderReportPage(profile),
+  });
+  const handle = await openReportViewer({
+    profile,
+    mount: main,
+    pageMode: true,
+    initialBusinessId: profile.selectedBusinessId || "",
+    onClose: () => { if (activeReportPage === handle) activeReportPage = null; },
+  });
+  if (requestId !== reportPageRequest) {
+    handle?.close();
+    return;
+  }
+  activeReportPage = handle;
+}
+
+async function renderDailyReportPage(profile) {
+  const requestId = ++dailyReportPageRequest;
+  activeDailyReportPage?.close();
+  activeDailyReportPage = null;
+  activeReportPage?.close();
+  activeReportPage = null;
+  const main = renderWorkspacePage(profile, {
+    activeKey: "daily-report",
+    breadcrumb: "Laporan harian",
+    mainClass: "daily-report-page-dashboard",
+    mainId: "daily-report",
+    content: `<div class="role-empty-state"><strong>Memuat laporan harian...</strong><span>Menyiapkan laporan dan filter.</span></div>`,
+    onScopeChange: () => renderDailyReportPage(profile),
+  });
+  const handle = await openDailyReportViewer({
+    profile,
+    mount: main,
+    pageMode: true,
+    initialBusinessId: profile.selectedBusinessId || "",
+    onClose: () => { if (activeDailyReportPage === handle) activeDailyReportPage = null; },
+  });
+  if (requestId !== dailyReportPageRequest) {
+    handle?.close();
+    return;
+  }
+  activeDailyReportPage = handle;
 }
 
 async function renderTaskPage(profile) {
@@ -584,8 +801,8 @@ function renderAdminDashboard(profile) {
   document.querySelector("[data-open-requests]")?.addEventListener("click", (event) => { event.preventDefault(); openRequestManager({ profile }); });
   document.querySelector("[data-open-tasks]")?.addEventListener("click", (event) => { event.preventDefault(); openTaskManager({ profile }); });
   document.querySelector("[data-open-audit]")?.addEventListener("click", (event) => { event.preventDefault(); openAuditViewer({ profile }); });
-  document.querySelectorAll("[data-open-reports]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); openReportViewer({ profile }); }));
-  document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); openDailyReportViewer({ profile }); }));
+  document.querySelectorAll("[data-open-reports]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderReportPage(profile); }));
+  document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderDailyReportPage(profile); }));
   document.querySelector("[data-open-files]")?.addEventListener("click", (event) => { event.preventDefault(); openFileManager({ profile }); });
 }
 
@@ -637,6 +854,7 @@ function renderEmployeeDashboard(profile) {
     const isCardCta = button.hasAttribute("data-employee-attendance-cta");
     openAttendancePanel({
       profile,
+      onOpenDailyReport: () => renderDailyReportPage(profile),
       ...(isCardCta ? {
         focusType: employeeAttendanceCtaMode === "check-out" ? "check-out" : "check-in",
         onChange: () => loadEmployeeDashboardData(profile, selectedDateKey),
@@ -645,7 +863,7 @@ function renderEmployeeDashboard(profile) {
   }));
   document.querySelector("[data-open-requests]")?.addEventListener("click", (event) => { event.preventDefault(); openRequestManager({ profile }); });
   document.querySelector("[data-open-tasks]")?.addEventListener("click", (event) => { event.preventDefault(); openTaskManager({ profile }); });
-  document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); openDailyReportViewer({ profile }); }));
+  document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderDailyReportPage(profile); }));
   document.querySelector("[data-open-employee-schedule]")?.addEventListener("click", (event) => { event.preventDefault(); openEmployeeScheduleViewer({ profile }); });
   loadEmployeeDashboardData(profile);
 }

@@ -199,7 +199,7 @@ body { min-width: 0; }
   .request-modal input, .request-modal select, .request-modal textarea, .daily-report-modal input, .daily-report-modal select, .daily-report-modal textarea { font-size: 16px !important; }
   .task-instructions, .task-requirements { font-size: 11px !important; }
   .report-actions button, .attendance-action-grid button, .shift-form .primary-button, .profile-form .primary-button { width: 100%; }
-  body:has(.sidebar.open), body:has(.request-overlay), body:has(.daily-report-overlay) { overflow: hidden; }
+  body:has(.sidebar.open), body:has(.request-overlay), body:has(.daily-report-overlay:not(.daily-report-page)) { overflow: hidden; }
   body:has(.sidebar.open)::before { content: ""; position: fixed; inset: 0; z-index: var(--z-drawer-scrim); background: rgba(24, 34, 37, .45); }
   .sidebar { height: 100vh; height: 100dvh; padding-top: max(28px, env(safe-area-inset-top, 0px)); padding-bottom: max(18px, env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
 }
@@ -647,4 +647,28 @@ body.schedule-drawer-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .attendance-map-live i { animation: none; }
+}
+
+.report-page-dashboard, .daily-report-page-dashboard { max-width: 1600px; }
+.report-overlay.report-page, .daily-report-overlay.daily-report-page { position: static; inset: auto; z-index: auto; background: transparent; display: block; padding: 0; place-items: initial; }
+.report-overlay.report-page .report-modal, .daily-report-overlay.daily-report-page .daily-report-modal { width: 100%; max-width: none; min-height: 0; max-height: none; overflow: visible; padding: 0; box-shadow: none; }
+.report-overlay.report-page .report-modal-head, .daily-report-overlay.daily-report-page .daily-report-head { position: static; margin: 0; padding: 0 0 18px; background: transparent; }
+.report-overlay.report-page .report-modal-head h2, .daily-report-overlay.daily-report-page .daily-report-head h2 { font-size: clamp(28px, 3vw, 42px); }
+.report-overlay.report-page .report-filters { padding-top: 18px; }
+.report-overlay.report-page .report-summary { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.report-overlay.report-page .report-table-wrap { max-height: none; }
+.report-overlay.report-page .report-table { font-size: 10px; }
+.report-overlay.report-page .report-table th, .report-overlay.report-page .report-table td { padding: 9px 8px; }
+.daily-report-overlay.daily-report-page .daily-report-body { padding-top: 18px; }
+.daily-report-overlay.daily-report-page .daily-report-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 20px; }
+.daily-report-overlay.daily-report-page .daily-report-list, .daily-report-overlay.daily-report-page .daily-report-detail { max-height: none; }
+.daily-report-overlay.daily-report-page .daily-report-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  .daily-report-overlay.daily-report-page .daily-report-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .report-overlay.report-page, .daily-report-overlay.daily-report-page { padding: 0; place-items: initial; }
+  .report-overlay.report-page .report-modal, .daily-report-overlay.daily-report-page .daily-report-modal { padding: 0; }
+  .report-overlay.report-page .report-modal-head h2, .daily-report-overlay.daily-report-page .daily-report-head h2 { font-size: 24px; }
+  .daily-report-overlay.daily-report-page .daily-report-toolbar { grid-template-columns: 1fr !important; }
 }

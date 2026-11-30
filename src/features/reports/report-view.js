@@ -20,13 +20,13 @@ const reportStatusTone = (status) => {
   return "netral";
 };
 
-export async function openReportViewer({ profile }) {
+export async function openReportViewer({ profile, mount = null, pageMode = false, initialBusinessId = "", onClose = null }) {
   const today = getDateKey(new Date());
   const monthStart = `${today.slice(0, 7)}-01`;
   const overlay = document.createElement("div");
-  overlay.className = "report-overlay";
-  overlay.innerHTML = `<section class="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
-    <div class="report-modal-head"><div><p class="eyebrow">ATTENDANCE REPORTS</p><h2 id="report-title">Laporan absensi</h2><p>Rekap kehadiran dan jam kerja per karyawan, bisnis, atau seluruh bisnis.</p></div><button class="icon-button report-close" aria-label="Tutup">×</button></div>
+  overlay.className = pageMode ? "report-overlay report-page" : "report-overlay";
+  overlay.innerHTML = `<section class="report-modal${pageMode ? " report-page-shell" : ""}" role="${pageMode ? "region" : "dialog"}"${pageMode ? "" : ' aria-modal="true"'} aria-labelledby="report-title">
+    <div class="report-modal-head"><div><p class="eyebrow">ATTENDANCE REPORTS</p><h2 id="report-title">Laporan absensi</h2><p>Rekap kehadiran dan jam kerja per karyawan, bisnis, atau seluruh bisnis.</p></div>${pageMode ? "" : '<button class="icon-button report-close" aria-label="Tutup">×</button>'}</div>
     <form class="report-filters">
       <div class="field"><label for="report-from">Dari tanggal</label><input id="report-from" name="from" type="date" value="${today}" required /></div>
       <div class="field"><label for="report-to">Sampai tanggal</label><input id="report-to" name="to" type="date" value="${today}" required /></div>
@@ -40,10 +40,14 @@ export async function openReportViewer({ profile }) {
     <div class="report-table-wrap" data-report-table><div class="role-empty-state"><strong>Belum ada data.</strong><span>Pilih periode lalu klik "Muat laporan".</span></div></div>
     <div class="report-actions"><button class="secondary-button" data-export="pdf" disabled>Ekspor PDF</button><button class="secondary-button" data-export="excel" disabled>Ekspor Excel</button></div>
   </section>`;
-  document.body.append(overlay);
-  const close = () => overlay.remove();
-  overlay.querySelector(".report-close").addEventListener("click", close);
-  overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+  if (pageMode && mount) mount.innerHTML = "";
+  (mount || document.body).append(overlay);
+  const close = () => {
+    overlay.remove();
+    onClose?.();
+  };
+  overlay.querySelector(".report-close")?.addEventListener("click", close);
+  overlay.addEventListener("click", (event) => { if (!pageMode && event.target === overlay) close(); });
 
   const form = overlay.querySelector(".report-filters");
   const fromInput = overlay.querySelector("#report-from");
@@ -64,6 +68,7 @@ export async function openReportViewer({ profile }) {
     : (await Promise.all((profile.businessIds || []).map((id) => getBusiness(id).catch(() => null)))).filter(Boolean);
   const visibleBusinesses = businessRecords.filter((business) => business.status !== "inactive");
   businessSelect.innerHTML = `<option value="">Semua bisnis</option>${visibleBusinesses.map((business) => `<option value="${business.id}">${escapeHtml(business.name)}</option>`).join("")}`;
+  if (initialBusinessId && visibleBusinesses.some((business) => business.id === initialBusinessId)) businessSelect.value = initialBusinessId;
 
   const renderEmployeeChoices = (employees) => {
     if (!employees.length) {
@@ -187,4 +192,5 @@ export async function openReportViewer({ profile }) {
   });
   await loadEmployeeChoices();
   await load();
+  return { close };
 }
