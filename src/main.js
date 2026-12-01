@@ -62,6 +62,10 @@ let activeDailyReportPage = null;
 let dailyReportPageRequest = 0;
 let activeAnnouncementPage = null;
 let announcementPageRequest = 0;
+let activeRequestPage = null;
+let requestPageRequest = 0;
+let activeEmployeeSchedulePage = null;
+let employeeSchedulePageRequest = 0;
 const announcementSessions = new Set();
 let stopLocationStatusWatcher = null;
 
@@ -386,6 +390,8 @@ function wireWorkspacePageNav(profile, activeKey) {
       schedulePageRequest += 1;
       attendanceMapRequest += 1;
       announcementPageRequest += 1;
+      requestPageRequest += 1;
+      employeeSchedulePageRequest += 1;
       activeReportPage?.close();
       activeReportPage = null;
       activeDailyReportPage?.close();
@@ -398,6 +404,10 @@ function wireWorkspacePageNav(profile, activeKey) {
       activeSchedulePage = null;
       activeAttendanceMap?.close();
       activeAttendanceMap = null;
+      activeRequestPage?.close();
+      activeRequestPage = null;
+      activeEmployeeSchedulePage?.close();
+      activeEmployeeSchedulePage = null;
       renderDashboard(profile);
       if (trigger) requestAnimationFrame(() => document.querySelector(`[${trigger}]`)?.click());
     });
@@ -505,80 +515,76 @@ async function renderAnnouncementPage(profile) {
   activeAnnouncementPage = handle;
 }
 
+async function renderRequestPage(profile) {
+  const requestId = ++requestPageRequest;
+  activeRequestPage?.close();
+  activeRequestPage = null;
+  const main = renderWorkspacePage(profile, {
+    activeKey: "requests",
+    breadcrumb: "Pengajuan",
+    mainClass: "request-page-dashboard",
+    mainId: "requests",
+    content: `<div class="role-empty-state"><strong>Memuat pengajuan...</strong><span>Menyiapkan form dan riwayat pengajuan.</span></div>`,
+    onScopeChange: profile.role === "owner" ? () => renderRequestPage(profile) : null,
+  });
+  const handle = await openRequestManager({
+    profile,
+    mount: main,
+    pageMode: true,
+    onClose: () => { if (activeRequestPage === handle) activeRequestPage = null; },
+  });
+  if (requestId !== requestPageRequest) {
+    handle?.close();
+    return;
+  }
+  activeRequestPage = handle;
+}
+
+async function renderEmployeeSchedulePage(profile) {
+  if (profile.role !== "employee") return;
+  const requestId = ++employeeSchedulePageRequest;
+  activeEmployeeSchedulePage?.close();
+  activeEmployeeSchedulePage = null;
+  const main = renderWorkspacePage(profile, {
+    activeKey: "employee-schedule",
+    breadcrumb: "Jadwal",
+    mainClass: "employee-schedule-page-dashboard",
+    mainId: "employee-schedule",
+    content: `<div class="role-empty-state"><strong>Memuat jadwal...</strong><span>Menyiapkan jadwal kerja Anda.</span></div>`,
+  });
+  const handle = await openEmployeeScheduleViewer({
+    profile,
+    mount: main,
+    pageMode: true,
+    onClose: () => { if (activeEmployeeSchedulePage === handle) activeEmployeeSchedulePage = null; },
+  });
+  if (requestId !== employeeSchedulePageRequest) {
+    handle?.close();
+    return;
+  }
+  activeEmployeeSchedulePage = handle;
+}
+
 async function renderTaskPage(profile) {
   const requestId = ++taskPageRequest;
-  app.innerHTML = `
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-header">
-        ${profileIdentityMarkup(profile)}
-        <div class="workspace-select">
-          <span>WORKSPACE</span>
-          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
-        </div>
-      </div>
-      <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-item" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
-        <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span></a>
-        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span></a>
-        <a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span></a>
-        <a class="nav-item" href="#owners" data-open-owners><i data-lucide="users"></i><span>Owners</span></a>
-        <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span></a>
-        <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
-        <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span></a>
-        <a class="nav-item" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
-        <a class="nav-item active" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>
-        <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
-        <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
-        <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
-        <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
-        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
-        <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
-      </nav>
-      <div class="sidebar-bottom">
-        <a class="nav-item" href="#settings" data-open-location><i data-lucide="settings-2"></i><span>Lokasi & radius</span></a>
-        <div class="profile-mini">
-          ${profileAvatarMarkup(profile, "avatar")}
-          <div><strong data-profile-name>${profile?.displayName || "User"}</strong><span data-profile-role>${profileRoleLabel(profile)}</span></div>
-          <button class="icon-button" data-sign-out aria-label="Keluar"><i data-lucide="log-out"></i></button>
-        </div>
-      </div>
-    </aside>
-    <div class="content-wrap">
-      <header class="topbar">
-        <button class="icon-button menu-trigger" data-sidebar-open aria-label="Buka menu"><i data-lucide="menu"></i></button>
-        <div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>Tugas</strong></div>
-        <div class="topbar-actions">
-          <button class="icon-button notification-button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
-          ${profileAvatarMarkup(profile, "avatar avatar-top")}
-        </div>
-      </header>
-      <main class="dashboard task-page-dashboard" id="tasks">Memuat tugas...</main>
-    </div>
-  </div>`;
-  renderDashboardIcons();
-  wireDashboardChrome();
-  wireProfileEditor(profile);
-  wireBusinessSwitcher(profile, () => {
-    const breadcrumb = document.querySelector(".breadcrumb strong");
-    if (breadcrumb) breadcrumb.textContent = "Tugas";
-    document.dispatchEvent(new CustomEvent("task-business-scope", { detail: profile.selectedBusinessId || "" }));
+  activeTaskPage?.close();
+  activeTaskPage = null;
+  const isEmployee = profile.role === "employee";
+  const main = renderWorkspacePage(profile, {
+    activeKey: "tasks",
+    breadcrumb: isEmployee ? "Tugas saya" : "Tugas",
+    mainClass: "task-page-dashboard",
+    mainId: "tasks",
+    content: `<div class="role-empty-state"><strong>Memuat tugas...</strong><span>Menyiapkan daftar tugas Anda.</span></div>`,
+    onScopeChange: () => {
+      const breadcrumb = document.querySelector(".breadcrumb strong");
+      if (breadcrumb) breadcrumb.textContent = isEmployee ? "Tugas saya" : "Tugas";
+      document.dispatchEvent(new CustomEvent("task-business-scope", { detail: profile.selectedBusinessId || "" }));
+    },
   });
-  initNotificationBadges(profile);
-  wireOrganizationSwitcher(profile);
-  document.querySelectorAll(".sidebar a.nav-item").forEach((item) => item.addEventListener("click", (event) => {
-    event.preventDefault();
-    const trigger = [...item.attributes].map((attribute) => attribute.name).find((name) => name.startsWith("data-open-"));
-    if (trigger === "data-open-tasks") return;
-    taskPageRequest += 1;
-    activeTaskPage?.close();
-    activeTaskPage = null;
-    renderDashboard(profile);
-    if (trigger) requestAnimationFrame(() => document.querySelector(`[${trigger}]`)?.click());
-  }));
   const handle = await openTaskManager({
     profile,
-    mount: document.querySelector(".task-page-dashboard"),
+    mount: main,
     pageMode: true,
     onClose: () => { if (activeTaskPage === handle) activeTaskPage = null; },
   });
@@ -904,10 +910,10 @@ function renderEmployeeDashboard(profile) {
       } : {}),
     });
   }));
-  document.querySelector("[data-open-requests]")?.addEventListener("click", (event) => { event.preventDefault(); openRequestManager({ profile }); });
-  document.querySelector("[data-open-tasks]")?.addEventListener("click", (event) => { event.preventDefault(); openTaskManager({ profile }); });
+  document.querySelectorAll("[data-open-requests]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderRequestPage(profile); }));
+  document.querySelectorAll("[data-open-tasks]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderTaskPage(profile); }));
   document.querySelectorAll("[data-open-daily-report]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderDailyReportPage(profile); }));
-  document.querySelector("[data-open-employee-schedule]")?.addEventListener("click", (event) => { event.preventDefault(); openEmployeeScheduleViewer({ profile }); });
+  document.querySelectorAll("[data-open-employee-schedule]").forEach((button) => button.addEventListener("click", (event) => { event.preventDefault(); renderEmployeeSchedulePage(profile); }));
   loadEmployeeDashboardData(profile);
 }
 

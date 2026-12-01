@@ -199,7 +199,7 @@ body { min-width: 0; }
   .request-modal input, .request-modal select, .request-modal textarea, .daily-report-modal input, .daily-report-modal select, .daily-report-modal textarea { font-size: 16px !important; }
   .task-instructions, .task-requirements { font-size: 11px !important; }
   .report-actions button, .attendance-action-grid button, .shift-form .primary-button, .profile-form .primary-button { width: 100%; }
-  body:has(.sidebar.open), body:has(.request-overlay), body:has(.daily-report-overlay:not(.daily-report-page)) { overflow: hidden; }
+  body:has(.sidebar.open), body:has(.request-overlay:not(.request-page)), body:has(.daily-report-overlay:not(.daily-report-page)) { overflow: hidden; }
   body:has(.sidebar.open)::before { content: ""; position: fixed; inset: 0; z-index: var(--z-drawer-scrim); background: rgba(24, 34, 37, .45); }
   .sidebar { height: 100vh; height: 100dvh; padding-top: max(28px, env(safe-area-inset-top, 0px)); padding-bottom: max(18px, env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
 }
@@ -569,6 +569,14 @@ body.schedule-drawer-open { overflow: hidden; }
   .schedule-panel .schedule-row .shift-actions { grid-column: 1; }
 }
 
+.employee-schedule-page-dashboard { max-width: 1600px; }
+.employee-schedule-overlay.employee-schedule-page { position: static; inset: auto; z-index: auto; background: transparent; display: block; padding: 0; place-items: initial; }
+.employee-schedule-overlay.employee-schedule-page .employee-schedule-modal { width: 100%; max-width: none; min-height: 0; max-height: none; overflow: visible; padding: 0; box-shadow: none; background: transparent; }
+.employee-schedule-overlay.employee-schedule-page .schedule-modal-head { position: static; margin: 0; padding: 0 0 18px; background: transparent; }
+.employee-schedule-overlay.employee-schedule-page .schedule-modal-head h2 { font-size: clamp(28px, 3vw, 42px); }
+.employee-schedule-overlay.employee-schedule-page .employee-schedule-toolbar { padding-top: 18px; }
+.employee-schedule-overlay.employee-schedule-page .employee-schedule-list { padding-top: 16px; }
+
 .attendance-map-dashboard { max-width: 1600px; }
 .attendance-map-page { display: grid; gap: 16px; }
 .attendance-map-hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
@@ -671,6 +679,19 @@ body.schedule-drawer-open { overflow: hidden; }
   .report-overlay.report-page .report-modal, .daily-report-overlay.daily-report-page .daily-report-modal { padding: 0; }
   .report-overlay.report-page .report-modal-head h2, .daily-report-overlay.daily-report-page .daily-report-head h2 { font-size: 24px; }
   .daily-report-overlay.daily-report-page .daily-report-toolbar { grid-template-columns: 1fr !important; }
+}
+
+.request-page-dashboard { max-width: 1600px; }
+.request-overlay.request-page { position: static; inset: auto; z-index: auto; background: transparent; display: block; padding: 0; place-items: initial; }
+.request-overlay.request-page .request-modal { width: 100%; max-width: none; min-height: 0; max-height: none; overflow: visible; padding: 0; box-shadow: none; background: transparent; }
+.request-overlay.request-page .request-modal-head { position: static; margin: 0; padding: 0 0 18px; background: transparent; }
+.request-overlay.request-page .request-modal-head h2 { font-size: clamp(28px, 3vw, 42px); }
+.request-overlay.request-page .request-layout { padding-top: 18px; }
+.request-overlay.request-page .request-list { max-height: none; }
+@media (max-width: 720px) {
+  .request-overlay.request-page { padding: 0; }
+  .request-overlay.request-page .request-modal { padding: 0; }
+  .request-overlay.request-page .request-modal-head h2 { font-size: 24px; }
 }
 
 .announcement-page-dashboard { max-width: 1600px; }

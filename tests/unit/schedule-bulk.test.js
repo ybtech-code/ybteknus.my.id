@@ -10,6 +10,7 @@ const repositories = read("../../src/lib/firestore/repositories.js");
 const view = read("../../src/features/schedules/schedule-view.js");
 const employeeView = read("../../src/features/schedules/employee-schedule-view.js");
 const main = read("../../src/main.js");
+const css = read("../../src/styles/main.css");
 const audit = read("../../api/audit-log.js");
 
 describe("schedule effective helper", () => {
@@ -156,12 +157,23 @@ describe("employee schedule viewer", () => {
     expect(grouped.months[1]).toMatchObject({ key: "2026-12", count: 1 });
   });
 
-  it("wires the Jadwal nav to a read-only modal", () => {
+  it("wires the Jadwal nav to a read-only full page", () => {
     expect(main).toContain('data-open-employee-schedule');
-    expect(main).toContain('openEmployeeScheduleViewer({ profile })');
+    expect(main).toContain("async function renderEmployeeSchedulePage(profile)");
+    expect(main).toContain('mainClass: "employee-schedule-page-dashboard"');
+    expect(main).toContain('mainId: "employee-schedule"');
+    expect(main).toContain("renderEmployeeSchedulePage(profile)");
+    expect(main).toContain("activeEmployeeSchedulePage?.close()");
+    expect(employeeView).toContain("export async function openEmployeeScheduleViewer({ profile, mount = null, pageMode = false, onClose = null } = {})");
+    expect(employeeView).toContain('overlay.className = pageMode ? "schedule-overlay employee-schedule-overlay employee-schedule-page" : "schedule-overlay employee-schedule-overlay"');
+    expect(employeeView).toContain("(mount || document.body).append(overlay)");
+    expect(employeeView).toContain("if (!pageMode && event.target === overlay) close();");
+    expect(employeeView).toContain("return { close };");
     expect(employeeView).toContain("listEmployeeSchedules(profile.uid)");
     expect(employeeView).toContain("groupEmployeeSchedules(");
     expect(employeeView).not.toContain("data-schedule-edit=");
     expect(employeeView).not.toContain("data-schedule-delete=");
+    expect(css).toContain(".employee-schedule-page-dashboard { max-width: 1600px; }");
+    expect(css).toContain(".employee-schedule-overlay.employee-schedule-page { position: static;");
   });
 });

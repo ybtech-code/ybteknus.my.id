@@ -34,6 +34,15 @@ describe("dashboard control wiring", () => {
     expect(main).toContain('id="employee-schedule"');
   });
 
+  it("opens employee request, schedule, and task cards as full pages", () => {
+    expect(main).toContain('querySelectorAll("[data-open-requests]")');
+    expect(main).toContain('querySelectorAll("[data-open-tasks]")');
+    expect(main).toContain('querySelectorAll("[data-open-employee-schedule]")');
+    expect(main).toContain("renderRequestPage(profile)");
+    expect(main).toContain("renderEmployeeSchedulePage(profile)");
+    expect((main.match(/renderTaskPage\(profile\)/g) || []).length).toBeGreaterThanOrEqual(2);
+  });
+
   it("keeps a separated sticky sidebar header and footer without numeric badges", () => {
     expect((main.match(/class="sidebar-header"/g) || []).length).toBeGreaterThanOrEqual(6);
     expect(css).toContain("--sidebar-pad-x: 16px; --sidebar-pad-top: 28px; --sidebar-pad-bottom: 18px");
@@ -103,7 +112,7 @@ describe("loading motion foundation", () => {
   it("prevents iPhone horizontal overflow and zoom in employee modals", () => {
     expect(css).toContain(".request-row > div, .request-person, .request-row span, .request-row small, .request-status, .request-actions, .daily-report-task strong, .daily-report-file strong, .daily-report-message, .daily-report-task-report { min-width: 0; overflow-wrap: anywhere; }");
     expect(css).toContain(".request-modal input, .request-modal select, .request-modal textarea, .daily-report-modal input, .daily-report-modal select, .daily-report-modal textarea { font-size: 16px !important; }");
-    expect(css).toContain("body:has(.sidebar.open), body:has(.request-overlay), body:has(.daily-report-overlay:not(.daily-report-page)) { overflow: hidden; }");
+    expect(css).toContain("body:has(.sidebar.open), body:has(.request-overlay:not(.request-page)), body:has(.daily-report-overlay:not(.daily-report-page)) { overflow: hidden; }");
     expect(css).toContain(".file-modal, .daily-report-modal { --modal-gutter: 16px;");
     expect(css).toContain(".daily-report-modal { width: 100%; max-width: none; min-height: 100vh; min-height: 100dvh; max-height: none; overscroll-behavior: contain;");
     expect(css).toContain(".daily-report-overlay { padding: 0; place-items: stretch; }");

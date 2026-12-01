@@ -11,11 +11,21 @@ const css = read("../../src/styles/main.css");
 describe("owner full-page task workspace", () => {
   it("renders tasks as a dashboard page with the app chrome intact", () => {
     expect(main).toContain("async function renderTaskPage(profile)");
-    expect(main).toContain('<main class="dashboard task-page-dashboard" id="tasks">');
-    expect(main).toContain('<div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>Tugas</strong></div>');
+    expect(main).toContain('activeKey: "tasks"');
+    expect(main).toContain('breadcrumb: isEmployee ? "Tugas saya" : "Tugas"');
+    expect(main).toContain('mainClass: "task-page-dashboard"');
+    expect(main).toContain('mainId: "tasks"');
     expect(main).toContain("if (profile.role === \"owner\") renderTaskPage(profile)");
     expect(main).toContain("wireDashboardChrome();");
     expect(main).toContain("activeTaskPage?.close();");
+  });
+
+  it("uses the employee task page heading and description", () => {
+    expect(view).toContain("function taskPageHeaderMarkup({ canCreateTask, title = \"Tugas\", subtitle =");
+    expect(view).toContain("${escapeHtml(title)}");
+    expect(view).toContain("${escapeHtml(subtitle)}");
+    expect(view).toContain('const pageTitle = context ? title : profile.role === "employee" ? "Tugas saya" : "Tugas";');
+    expect(view).toContain("title: pageTitle, subtitle: pageSubtitle");
   });
 
   it("mounts the task manager and detail panel outside the modal layer", () => {

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
 const view = read("../../src/features/requests/request-view.js");
+const main = read("../../src/main.js");
 const uploadApi = read("../../api/file-upload.js");
 const uploadService = read("../../src/features/files/file-upload-service.js");
 const css = read("../../src/styles/main.css");
@@ -52,5 +53,26 @@ describe("request evidence photo", () => {
     expect(uploadApi).toContain("evidence/${uid}/requests/${requestId}/${fileName}");
     expect(uploadService).toContain("export async function requestRequestEvidenceSignature");
     expect(uploadService).toContain("resourceType: \"image\"");
+  });
+});
+
+describe("employee request full page", () => {
+  it("mounts the request form and history as a workspace page", () => {
+    expect(main).toContain("async function renderRequestPage(profile)");
+    expect(main).toContain('mainClass: "request-page-dashboard"');
+    expect(main).toContain('mainId: "requests"');
+    expect(main).toContain("renderRequestPage(profile)");
+    expect(view).toContain("export async function openRequestManager({ profile, mount = null, pageMode = false, onClose = null } = {})");
+    expect(view).toContain('overlay.className = pageMode ? "request-overlay request-page" : "request-overlay"');
+    expect(view).toContain("(mount || document.body).append(overlay)");
+    expect(view).toContain("if (!pageMode && event.target === overlay) close();");
+    expect(view).toContain("return { close };");
+  });
+
+  it("keeps request pages scrollable and styled outside the modal layer", () => {
+    expect(css).toContain(".request-page-dashboard { max-width: 1600px; }");
+    expect(css).toContain(".request-overlay.request-page { position: static;");
+    expect(css).toContain(".request-overlay.request-page .request-modal { width: 100%;");
+    expect(css).toContain("body:has(.request-overlay:not(.request-page))");
   });
 });

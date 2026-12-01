@@ -9,20 +9,21 @@ function scheduleDateLabel(date) {
   return formatted === "-" ? String(date || "-") : formatted;
 }
 
-export async function openEmployeeScheduleViewer({ profile }) {
+export async function openEmployeeScheduleViewer({ profile, mount = null, pageMode = false, onClose = null } = {}) {
   const organizationId = profile.organizationId;
   const overlay = document.createElement("div");
-  overlay.className = "schedule-overlay employee-schedule-overlay";
-  overlay.innerHTML = `<section class="schedule-modal employee-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="employee-schedule-title">
-    <div class="schedule-modal-head"><div><p class="eyebrow">MY SCHEDULES</p><h2 id="employee-schedule-title">Jadwal kerja saya</h2><p>Semua shift aktif dan akan datang yang ditetapkan kepada Anda.</p></div><button class="icon-button schedule-close" aria-label="Tutup">×</button></div>
+  overlay.className = pageMode ? "schedule-overlay employee-schedule-overlay employee-schedule-page" : "schedule-overlay employee-schedule-overlay";
+  overlay.innerHTML = `<section class="schedule-modal employee-schedule-modal" role="${pageMode ? "region" : "dialog"}"${pageMode ? "" : ' aria-modal="true"'} aria-labelledby="employee-schedule-title">
+    <div class="schedule-modal-head"><div><p class="eyebrow">MY SCHEDULES</p><h2 id="employee-schedule-title">Jadwal kerja saya</h2><p>Semua shift aktif dan akan datang yang ditetapkan kepada Anda.</p></div>${pageMode ? "" : '<button class="icon-button schedule-close" aria-label="Tutup">×</button>'}</div>
     <div class="employee-schedule-toolbar"><div class="employee-schedule-summary" data-employee-schedule-summary><strong>0 jadwal</strong><span>Memuat jadwal...</span></div><div class="field"><label for="employee-schedule-month">Bulan</label><select id="employee-schedule-month" data-employee-schedule-month><option value="">Semua bulan</option></select></div></div>
     <p class="schedule-error" role="alert"></p>
     <div class="employee-schedule-list" data-employee-schedule-list><div class="role-empty-state"><strong>Memuat jadwal...</strong><span>Mengumpulkan jadwal yang sudah ditetapkan.</span></div></div>
   </section>`;
-  document.body.append(overlay);
-  const close = () => overlay.remove();
-  overlay.querySelector(".schedule-close").addEventListener("click", close);
-  overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
+  if (pageMode && mount) mount.innerHTML = "";
+  (mount || document.body).append(overlay);
+  const close = () => { overlay.remove(); onClose?.(); };
+  overlay.querySelector(".schedule-close")?.addEventListener("click", close);
+  overlay.addEventListener("click", (event) => { if (!pageMode && event.target === overlay) close(); });
 
   const error = overlay.querySelector(".schedule-error");
   const summary = overlay.querySelector("[data-employee-schedule-summary]");
@@ -73,4 +74,5 @@ export async function openEmployeeScheduleViewer({ profile }) {
   } finally {
     restoreBusy();
   }
+  return { close };
 }

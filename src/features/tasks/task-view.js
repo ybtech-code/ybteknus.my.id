@@ -59,11 +59,11 @@ function evidenceLinkMarkup(item, label) {
   return `<button class="secondary-button task-evidence-file" type="button" data-file-access="${escapeHtml(item.evidenceFileId)}">Buka ${escapeHtml(label || name)}</button>`;
 }
 
-function taskPageHeaderMarkup({ canCreateTask }) {
+function taskPageHeaderMarkup({ canCreateTask, title = "Tugas", subtitle = "Pantau progres, buka detail, dan review laporan tim dari satu halaman." }) {
   return `<header class="task-page-head">
     <div>
-      <h1 id="task-title">Tugas</h1>
-      <p>Pantau progres, buka detail, dan review laporan tim dari satu halaman.</p>
+      <h1 id="task-title">${escapeHtml(title)}</h1>
+      <p>${escapeHtml(subtitle)}</p>
       <p class="task-page-message" data-task-page-message role="status"></p>
     </div>
     ${canCreateTask ? `<div class="task-page-actions"><button class="primary-button" type="button" data-task-create-toggle>Buat tugas</button></div>` : ""}
@@ -129,9 +129,9 @@ function taskCreateDrawerMarkup(formMarkup) {
   </div>`;
 }
 
-function taskPageMarkup({ canCreateTask, formMarkup }) {
+function taskPageMarkup({ canCreateTask, formMarkup, title, subtitle }) {
   return `<section class="task-modal task-page-shell" role="region" aria-labelledby="task-title">
-    ${taskPageHeaderMarkup({ canCreateTask })}
+    ${taskPageHeaderMarkup({ canCreateTask, title, subtitle })}
     <div class="task-layout task-page-layout">
       ${taskListMarkup()}
       <aside class="task-page-detail" data-task-page-detail>${taskDetailPlaceholderMarkup()}</aside>
@@ -146,11 +146,13 @@ export async function openTaskManager({ profile, context = null, mount = null, p
   overlay.className = pageMode ? "task-overlay task-page" : "task-overlay";
   const title = context ? `Tugas ${context.label || "karyawan"}` : profile.role === "employee" ? "Tugas saya" : "Task management";
   const subtitle = context ? `Daftar tugas yang ditugaskan kepada ${context.label || "karyawan"} ini.` : profile.role === "employee" ? "Kerjakan tugas dan kirim laporan pekerjaan Anda." : "Lihat, delegasikan, dan pantau tugas bertingkat.";
+  const pageTitle = context ? title : profile.role === "employee" ? "Tugas saya" : "Tugas";
+  const pageSubtitle = context ? subtitle : profile.role === "employee" ? "Kerjakan tugas dan kirim laporan pekerjaan Anda." : "Pantau progres, buka detail, dan review laporan tim dari satu halaman.";
   const canCreateTask = profile.role === "owner" || (profile.memberships || []).some((membership) => membership.status !== "inactive" && (membership.permissions || []).includes("manageTasks"));
   const showForm = canCreateTask && !context;
   overlay.innerHTML = `<section class="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-title"><div class="task-modal-head"><div><p class="eyebrow">WORK MANAGEMENT</p><h2 id="task-title">${escapeHtml(title)}</h2><p>${escapeHtml(subtitle)}</p></div><button class="icon-button task-close" aria-label="Tutup">×</button></div><div class="task-layout">${profile.role === "employee" || context || !canCreateTask ? "" : taskFormMarkup()}<div class="task-list-wrap"><div class="task-list-heading"><h3>Daftar tugas</h3><span class="task-count">0</span></div><div class="task-list-toolbar"><input class="task-list-search" type="search" placeholder="Cari tugas..." aria-label="Cari tugas" /><select class="task-list-view" aria-label="Filter tampilan"><option value="active">Aktif</option><option value="all">Semua</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option><option value="archived">Arsip</option></select><select class="task-list-status" aria-label="Filter status"><option value="">Semua status</option><option value="assigned">Assigned</option><option value="in-progress">In progress</option><option value="submitted">Submitted</option><option value="revision">Revision</option><option value="approved">Approved</option><option value="cancelled">Cancelled</option></select><select class="task-list-priority" aria-label="Filter prioritas"><option value="">Semua prioritas</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select><select class="task-list-business" aria-label="Filter bisnis"><option value="">Semua bisnis</option></select><select class="task-list-sort" aria-label="Urutkan"><option value="newest">Terbaru</option><option value="deadline">Deadline terdekat</option><option value="priority">Prioritas</option></select></div><p class="task-list-range" aria-live="polite"></p><div class="task-list-scroll"><div class="task-list"><p class="task-empty">Memuat tugas...</p></div></div><button class="secondary-button task-load-more" type="button" hidden>Muat lebih banyak</button></div>${pageMode ? `<div class="task-page-detail" data-task-page-detail><div class="role-empty-state"><strong>Pilih tugas.</strong><span>Detail tugas akan tampil di sini.</span></div></div>` : ""}</div></section>`;
   if (pageMode) {
-    overlay.innerHTML = taskPageMarkup({ canCreateTask: showForm, formMarkup: showForm ? taskFormMarkup() : "" });
+    overlay.innerHTML = taskPageMarkup({ canCreateTask: showForm, formMarkup: showForm ? taskFormMarkup() : "", title: pageTitle, subtitle: pageSubtitle });
   }
   if (pageMode && mount) mount.innerHTML = "";
   (mount || document.body).append(overlay);
