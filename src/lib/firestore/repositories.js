@@ -877,11 +877,19 @@ export async function listAnnouncementsForUser(userId, organizationId, businessI
     orderBy("createdAt", "desc"),
     limit(max),
   ));
-  const snapshots = await Promise.all(queries.map((item) => getDocs(item).catch(() => null)));
+  const snapshots = await Promise.all(queries.map((item) => getDocs(item)
+    .then((snapshot) => ({ snapshot, error: null }))
+    .catch((error) => ({ snapshot: null, error }))));
   const records = new Map();
-  snapshots.filter(Boolean).forEach((snapshot) => {
+  let firstError = null;
+  snapshots.forEach(({ snapshot, error }) => {
+    if (error) {
+      firstError ||= error;
+      return;
+    }
     snapshot.docs.forEach((item) => records.set(item.id, { id: item.id, ...item.data() }));
   });
+  if (!records.size && firstError) throw firstError;
   return [...records.values()];
 }
 

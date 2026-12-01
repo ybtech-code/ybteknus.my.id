@@ -6,6 +6,7 @@ const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)
 
 const view = read("../../src/features/files/file-view.js");
 const css = read("../../src/styles/main.css");
+const indexes = JSON.parse(read("../../firebase/indexes/firestore.indexes.json"));
 
 describe("owner file manager", () => {
   it("shows source, uploader, and business for every file", () => {
@@ -20,6 +21,12 @@ describe("owner file manager", () => {
     expect(view).toContain("Pengirim tidak diketahui");
     expect(view).toContain("Bisnis tidak ditemukan");
     expect(css).toContain(".file-meta { display: block;");
+  });
+
+  it("keeps the file target indexes needed by owner and employee lists", () => {
+    const fields = (item) => item.fields.map((field) => `${field.fieldPath}:${field.order || field.arrayConfig}`).join(",");
+    expect(indexes.indexes.some((item) => item.collectionGroup === "files" && fields(item) === "organizationId:ASCENDING,targetType:ASCENDING,targetId:ASCENDING")).toBe(true);
+    expect(indexes.indexes.some((item) => item.collectionGroup === "files" && fields(item) === "organizationId:ASCENDING,targetType:ASCENDING,targetId:ASCENDING,uploadedBy:ASCENDING")).toBe(true);
   });
 
   it("resolves user and business names in bulk", () => {

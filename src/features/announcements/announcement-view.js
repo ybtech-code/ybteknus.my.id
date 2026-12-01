@@ -140,7 +140,13 @@ export async function openAnnouncementManager({ profile, mount = null, pageMode 
   };
 
   const renderList = async () => {
-    const records = await loadAnnouncements(profile).catch(() => []);
+    let records = [];
+    try {
+      records = await loadAnnouncements(profile);
+    } catch (error) {
+      console.warn("[announcements] list:", error?.code || error?.message || error);
+      setMessage(error?.message || "Gagal memuat pengumuman.", true);
+    }
     count.textContent = `${records.length} pengumuman`;
     list.innerHTML = records.length ? records.map((item) => {
       const imageUrl = safeUrl(item.imageUrl);

@@ -27,6 +27,9 @@ describe("announcement data layer", () => {
     expect(repositories).toContain("seenBy: arrayUnion(userId)");
     expect(repositories).toContain('where("targetUserIds", "array-contains", userId)');
     expect(service).toContain("profile.businessIds || []");
+    expect(repositories).toContain("if (!records.size && firstError) throw firstError;");
+    expect(view).toContain('console.warn("[announcements] list:"');
+    expect(view).toContain("Gagal memuat pengumuman.");
   });
 
   it("has indexes for owner and employee announcement queries", () => {
