@@ -29,7 +29,7 @@ import { openAnnouncementManager, showEmployeeAnnouncements } from "./features/a
 import { switchOrganization } from "./features/organization/organization-service.js";
 import { syncDeadlineNotifications } from "./features/notifications/notification-service.js";
 import { logAuditSafe } from "./features/audit-trail/index.js";
-import { loadAdminDashboardData, loadOwnerDashboardData } from "./features/dashboard/dashboard-service.js";
+import { averageChartPercent, loadAdminDashboardData, loadOwnerDashboardData } from "./features/dashboard/dashboard-service.js";
 import { createOrganization, getBusiness, getOrganization, getShift, getUserProfile, listAttendance, listBusinessesForOrganization, listEmployeeSchedules, listMembershipsForUser, listOrganizationsForOwner, listTasksForUser, updateUserProfile, watchUserProfile } from "./lib/firestore/repositories.js";
 import { formatInAppZone, getDateKey, getGreeting } from "./lib/utils/time.js";
 import { setRegionBusy } from "./lib/utils/html.js";
@@ -82,27 +82,40 @@ function renderDashboard(profile) {
   wireProfileAvatarFallback(profile);
 }
 
+function dashboardScopeLabel(profile) {
+  if (profile?.selectedBusinessName) return profile.selectedBusinessName;
+  if (profile?.selectedBusinessId) return "Bisnis terpilih";
+  return profile?.role === "admin" ? "Bisnis ditugaskan" : "Semua bisnis";
+}
+
+function dashboardScopeCopy(profile, fallback) {
+  if (!profile?.selectedBusinessId) return fallback;
+  return `Ringkasan operasional ${dashboardScopeLabel(profile)} dalam satu pandangan.`;
+}
+
 function renderOwnerDashboard(profile) {
   const firstName = profile?.displayName?.split(" ")[0] || "there";
   const roleView = {
-    owner: { title: "Semua yang perlu Anda tahu", subtitle: "Semua yang perlu Anda tahu tentang seluruh operasional hari ini, dalam satu pandangan.", people: "PEOPLE AKTIF", peopleValue: "48", peopleFoot: "4 bisnis" },
-    admin: { title: "Operasional bisnis Anda", subtitle: "Pantau people, jadwal, dan pekerjaan yang membutuhkan tindakan.", people: "PEOPLE DI BISNIS", peopleValue: "24", peopleFoot: "2 bisnis" },
-    employee: { title: "Ruang kerja Anda", subtitle: "Lihat jadwal, absensi, dan pekerjaan yang perlu diselesaikan hari ini.", people: "TUGAS SAYA", peopleValue: "05", peopleFoot: "aktif hari ini" },
-  }[profile?.role] || { title: "Workspace", subtitle: "Ringkasan operasional Anda.", people: "PEOPLE AKTIF", peopleValue: "—", peopleFoot: "workspace" };
+    owner: { subtitle: "Semua yang perlu Anda tahu tentang seluruh operasional hari ini, dalam satu pandangan.", people: "KARYAWAN AKTIF" },
+    admin: { subtitle: "Pantau karyawan, jadwal, dan pekerjaan yang membutuhkan tindakan.", people: "TIM DI BISNIS" },
+    employee: { subtitle: "Lihat jadwal, absensi, dan pekerjaan yang perlu diselesaikan hari ini.", people: "TUGAS SAYA" },
+  }[profile?.role] || { subtitle: "Ringkasan operasional Anda.", people: "KARYAWAN AKTIF" };
+  const scopeName = dashboardScopeLabel(profile);
   app.innerHTML = `
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
+    <a class="skip-link" href="#overview">Lewati ke konten</a>
+    <aside class="sidebar" id="sidebar" aria-label="Menu utama">
       <div class="sidebar-header">
         ${profileIdentityMarkup(profile)}
 
         <div class="workspace-select">
           <span>WORKSPACE</span>
-          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+          <button class="business-switcher" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="business-switcher-menu" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label aria-live="polite">${escapeHtml(dashboardScopeLabel(profile))}</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" id="business-switcher-menu" role="group" aria-label="Pilih bisnis" data-business-switcher-menu hidden></div>
         </div>
       </div>
 
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+        <a class="nav-item active" href="#overview" aria-current="page"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
         <a class="nav-item" href="#businesses" data-open-businesses><i data-lucide="building-2"></i><span>Bisnis</span></a>
        <a class="nav-item" href="#people" data-open-registrations><i data-lucide="users"></i><span>Registrasi</span></a>
         ${profile?.role === "owner" ? '<a class="nav-item" href="#employees" data-open-employees-owner><i data-lucide="users"></i><span>Karyawan</span></a>' : ""}
@@ -116,7 +129,7 @@ function renderOwnerDashboard(profile) {
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
-        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
+        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="org-switch-menu" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" id="org-switch-menu" role="group" aria-label="Pilih organization" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
 
@@ -132,11 +145,11 @@ function renderOwnerDashboard(profile) {
 
     <div class="content-wrap">
       <header class="topbar">
-        <button class="icon-button menu-trigger" data-sidebar-open aria-label="Buka menu"><i data-lucide="menu"></i></button>
-        <div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>Overview</strong></div>
+        <button class="icon-button menu-trigger" type="button" data-sidebar-open aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu"></i></button>
+        <div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>${escapeHtml(profile?.selectedBusinessId ? scopeName : "Overview")}</strong></div>
         <div class="topbar-actions">
-          <button class="date-filter"><i data-lucide="calendar-days"></i><span data-dashboard-date>Memuat tanggal...</span><i data-lucide="chevron-down"></i></button>
-          <button class="icon-button notification-button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
+          <button class="date-filter" type="button" aria-haspopup="dialog" aria-label="Pilih tanggal data dashboard"><i data-lucide="calendar-days"></i><span data-dashboard-date>Memuat tanggal...</span><i data-lucide="chevron-down"></i></button>
+          <button class="icon-button notification-button" type="button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
           ${profileAvatarMarkup(profile, "avatar avatar-top")}
         </div>
       </header>
@@ -146,31 +159,31 @@ function renderOwnerDashboard(profile) {
           <div>
             <p class="eyebrow" data-dashboard-eyebrow>Memuat tanggal...</p>
             <h1>${getGreeting()},<br><em>${firstName}.</em></h1>
-            <p class="hero-copy" data-dashboard-scope>${roleView.subtitle}</p>
+            <p class="hero-copy" data-dashboard-scope>${escapeHtml(dashboardScopeCopy(profile, roleView.subtitle))}</p>
           </div>
           <button class="primary-button" data-open-tasks><i data-lucide="plus"></i> Buat tugas baru</button>
         </section>
 
         <section class="metric-grid" aria-label="Ringkasan metrik">
           <article class="metric-card metric-dark">
-            <div class="metric-head"><span>KEHADIRAN HARI INI</span><i data-lucide="clock-3"></i></div>
+            <div class="metric-head"><span data-metric-attendance-label>KEHADIRAN HARI INI</span><i data-lucide="clock-3"></i></div>
             <div class="metric-value" data-metric-attendance>—</div>
-            <div class="metric-foot"><span class="trend positive" data-metric-attendance-foot><i data-lucide="arrow-up-right"></i> 0 orang hadir</span><span>data hari ini</span></div>
+            <div class="metric-foot"><span class="trend positive" data-metric-attendance-foot><i data-lucide="arrow-up-right"></i> —</span><span data-metric-attendance-context>data hari ini</span></div>
           </article>
           <article class="metric-card">
             <div class="metric-head"><span>${roleView.people}</span><i data-lucide="users"></i></div>
             <div class="metric-value" data-metric-people>—</div>
-            <div class="metric-foot"><span class="trend neutral" data-metric-people-foot>${roleView.peopleFoot}</span><span>${profile?.role === "employee" ? "penugasan" : "total anggota"}</span></div>
+            <div class="metric-foot"><span class="trend neutral" data-metric-people-foot>—</span><span>${profile?.role === "employee" ? "penugasan" : "total anggota"}</span></div>
           </article>
           <article class="metric-card metric-lime">
             <div class="metric-head"><span>TUGAS BERJALAN</span><i data-lucide="clipboard-check"></i></div>
             <div class="metric-value" data-metric-tasks>—</div>
-            <div class="metric-foot"><span class="trend dark-trend" data-metric-tasks-foot><i data-lucide="arrow-down-right"></i> 0 tugas</span><span>sedang berjalan</span></div>
+            <div class="metric-foot"><span class="trend dark-trend" data-metric-tasks-foot><i data-lucide="arrow-down-right"></i> —</span><span>sedang berjalan</span></div>
           </article>
           <article class="metric-card">
             <div class="metric-head"><span>MENUNGGU REVIEW</span><i data-lucide="alert-circle"></i></div>
             <div class="metric-value" data-metric-reviews>—</div>
-            <div class="metric-foot"><span class="trend warning" data-metric-reviews-foot>Perlu aksi</span><span>laporan masuk</span></div>
+            <div class="metric-foot"><span class="trend warning" data-metric-reviews-foot>—</span><span>perlu tindakan</span></div>
           </article>
         </section>
 
@@ -179,20 +192,20 @@ function renderOwnerDashboard(profile) {
             <div class="panel-heading"><div><h2>Attendance pulse</h2><p>Performa kehadiran lintas bisnis</p></div><button class="text-button" data-open-reports><span>Lihat laporan</span><i data-lucide="arrow-up-right"></i></button></div>
             <div class="chart-wrap">
               <div class="chart-y"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0</span></div>
-              <div class="chart-area"><div class="chart-grid-lines"><i></i><i></i><i></i><i></i><i></i></div><svg class="attendance-chart" viewBox="0 0 640 210" preserveAspectRatio="none" aria-label="Grafik kehadiran mingguan"><path class="chart-fill" data-chart-fill d="M0 210 L640 210 L0 210Z"></path><path class="chart-line" data-chart-line d="M0 210 L640 210"></path><circle cx="578" cy="31" r="5"></circle></svg><div class="chart-x"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div></div>
+              <div class="chart-area"><div class="chart-grid-lines"><i></i><i></i><i></i><i></i><i></i></div><svg class="attendance-chart" viewBox="0 0 640 210" preserveAspectRatio="none" role="img" aria-label="Grafik kehadiran mingguan"><title>Grafik kehadiran mingguan</title><line class="chart-target" x1="0" y1="39" x2="640" y2="39"></line><path class="chart-fill" data-chart-fill d="M0 210 L640 210 L0 210Z"></path><path class="chart-line" data-chart-line d="M0 210 L640 210"></path><circle data-chart-point cx="0" cy="210" r="5" style="display:none"></circle></svg><div class="chart-x" data-chart-x></div></div>
             </div>
-            <div class="chart-legend"><span><i class="legend-dot lime"></i>Hadir</span><span><i class="legend-dot navy"></i>Target 90%</span><strong data-chart-legend>— <small>rata-rata 7 hari</small></strong></div>
+            <div class="chart-legend"><span><i class="legend-dot lime"></i>Hadir</span><span><i class="legend-dot navy"></i>Target 90%</span><strong><span data-chart-average>—</span> <small data-chart-average-label>rata-rata 7 hari</small></strong></div>
           </article>
 
           <article class="panel business-panel">
-            <div class="panel-heading"><div><h2>Business health</h2><p>Ringkasan hari ini</p></div><button class="icon-button" data-open-businesses aria-label="Kelola bisnis"><i data-lucide="more-horizontal"></i></button></div>
+            <div class="panel-heading"><div><h2>Business health</h2><p data-business-summary-label>Ringkasan hari ini</p></div><button class="icon-button" data-open-businesses aria-label="Kelola bisnis"><i data-lucide="more-horizontal"></i></button></div>
             <div class="business-list" data-business-list><div class="role-empty-state"><strong>Memuat bisnis...</strong><span>Ringkasan performa akan muncul di sini.</span></div></div>
           </article>
         </section>
 
         <section class="bottom-grid">
           <article class="panel activity-panel">
-            <div class="panel-heading"><div><h2>Recent activity</h2><p>Aktivitas terbaru dari semua bisnis</p></div><button class="filter-button" data-activity-filter aria-label="Filter aktivitas"><span data-activity-filter-label>Semua aktivitas</span><i data-lucide="chevron-down"></i></button></div>
+            <div class="panel-heading"><div><h2>Recent activity</h2><p>Aktivitas terbaru dari semua bisnis</p></div><button class="filter-button" type="button" data-activity-filter aria-label="Filter aktivitas"><span data-activity-filter-label aria-live="polite">Semua aktivitas</span><i data-lucide="chevron-down"></i></button></div>
             <div class="activity-table" data-activity-list><div class="role-empty-state"><strong>Memuat aktivitas...</strong><span>Aktivitas terbaru akan muncul di sini.</span></div></div>
           </article>
           <aside class="quick-panel"><div class="quick-label">QUICK ACTIONS</div><h2>Keep the<br><em>momentum.</em></h2><p>Beberapa hal yang bisa Anda selesaikan sekarang.</p><button class="quick-action" data-open-registrations><span class="quick-action-icon"><i data-lucide="users"></i></span><span><strong>Review registrations</strong><small data-quick-registrations>0 karyawan menunggu</small></span><i data-lucide="arrow-up-right"></i></button><button class="quick-action" data-open-tasks><span class="quick-action-icon"><i data-lucide="file-bar-chart-2"></i></span><span><strong>Check pending reports</strong><small data-quick-reports>0 laporan perlu review</small></span><i data-lucide="arrow-up-right"></i></button></aside>
@@ -207,10 +220,8 @@ function renderOwnerDashboard(profile) {
   wireBusinessSwitcher(profile, () => refreshDashboard(profile));
   initNotificationBadges(profile);
   refreshDashboard(profile);
+  wireDashboardChrome();
 
-  document.querySelector("[data-sidebar-open]").addEventListener("click", () => document.querySelector("#sidebar").classList.add("open"));
-  document.querySelector("[data-sidebar-close]").addEventListener("click", () => document.querySelector("#sidebar").classList.remove("open"));
-  document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => document.querySelector("#sidebar").classList.remove("open")));
   document.querySelector("[data-open-schedules]").addEventListener("click", (event) => {
     event.preventDefault();
     if (profile.role === "owner") renderSchedulePage(profile);
@@ -259,13 +270,13 @@ function renderOwnerDashboard(profile) {
   wireOrganizationSwitcher(profile);
   wireDateFilters(profile, () => refreshDashboard(profile));
   wireActivityFilter();
-  document.querySelector("[data-sign-out]").addEventListener("click", () => signOutUser());
 }
 
 function workspaceNavLink({ key, href, icon, label, trigger = "", activeKey }) {
   const active = key === activeKey ? " active" : "";
+  const current = key === activeKey ? ' aria-current="page"' : "";
   const triggerAttribute = trigger ? ` ${trigger}` : "";
-  return `<a class="nav-item${active}" href="${href}" data-page-key="${key}"${triggerAttribute}><i data-lucide="${icon}"></i><span>${label}</span></a>`;
+  return `<a class="nav-item${active}" href="${href}" data-page-key="${key}"${current}${triggerAttribute}><i data-lucide="${icon}"></i><span>${label}</span></a>`;
 }
 
 function workspaceNavMarkup(profile, activeKey) {
@@ -318,7 +329,7 @@ function workspaceNavMarkup(profile, activeKey) {
     link({ key: "daily-report", href: "#daily-report", icon: "file-text", label: "Laporan harian", trigger: "data-open-daily-report" }),
     link({ key: "audit", href: "#audit", icon: "shield-check", label: "Audit trail", trigger: "data-open-audit" }),
     link({ key: "announcements", href: "#announcements", icon: "megaphone", label: "Pengumuman", trigger: "data-open-announcements" }),
-    `<div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>`,
+    `<div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="org-switch-menu" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" id="org-switch-menu" role="group" aria-label="Pilih organization" data-org-menu hidden></div></div>`,
     link({ key: "files", href: "#files", icon: "folder-open", label: "File", trigger: "data-open-files" }),
   ].join("");
 }
@@ -328,8 +339,8 @@ function workspaceSelectMarkup(profile) {
     return `<div class="workspace-select"><span>MY WORKSPACE</span><div class="employee-business-label"><i data-lucide="building-2"></i> <span data-employee-business-sidebar>Bisnis sedang dimuat...</span></div></div>`;
   }
   const eyebrow = profile.role === "admin" ? "WORKSPACE ADMIN" : "WORKSPACE";
-  const label = profile.role === "admin" ? "Bisnis ditugaskan" : "Semua bisnis";
-  return `<div class="workspace-select"><span>${eyebrow}</span><button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>${label}</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div></div>`;
+  const label = dashboardScopeLabel(profile);
+  return `<div class="workspace-select"><span>${eyebrow}</span><button class="business-switcher" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="business-switcher-menu" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label aria-live="polite">${escapeHtml(label)}</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" id="business-switcher-menu" role="group" aria-label="Pilih bisnis" data-business-switcher-menu hidden></div></div>`;
 }
 
 function renderWorkspacePage(profile, { activeKey, breadcrumb, mainClass, mainId, content = "", onScopeChange = null }) {
@@ -338,7 +349,8 @@ function renderWorkspacePage(profile, { activeKey, breadcrumb, mainClass, mainId
     : "";
   app.innerHTML = `
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
+    <a class="skip-link" href="#${mainId}">Lewati ke konten</a>
+    <aside class="sidebar" id="sidebar" aria-label="Menu utama">
       <div class="sidebar-header">
         ${profileIdentityMarkup(profile)}
         ${workspaceSelectMarkup(profile)}
@@ -357,10 +369,10 @@ function renderWorkspacePage(profile, { activeKey, breadcrumb, mainClass, mainId
     </aside>
     <div class="content-wrap">
       <header class="topbar">
-        <button class="icon-button menu-trigger" data-sidebar-open aria-label="Buka menu"><i data-lucide="menu"></i></button>
+        <button class="icon-button menu-trigger" type="button" data-sidebar-open aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu"></i></button>
         <div class="breadcrumb"><span>Workspace</span><i data-lucide="chevron-down"></i><strong>${breadcrumb}</strong></div>
         <div class="topbar-actions">
-          <button class="icon-button notification-button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
+          <button class="icon-button notification-button" type="button" aria-label="Notifikasi"><i data-lucide="bell"></i><span></span></button>
           ${profileAvatarMarkup(profile, "avatar avatar-top")}
         </div>
       </header>
@@ -599,12 +611,13 @@ async function renderSchedulePage(profile) {
   const requestId = ++schedulePageRequest;
   app.innerHTML = `
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
+    <a class="skip-link" href="#schedules">Lewati ke konten</a>
+    <aside class="sidebar" id="sidebar" aria-label="Menu utama">
       <div class="sidebar-header">
         ${profileIdentityMarkup(profile)}
         <div class="workspace-select">
           <span>WORKSPACE</span>
-          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+          <button class="business-switcher" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="business-switcher-menu" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label aria-live="polite">${escapeHtml(dashboardScopeLabel(profile))}</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" id="business-switcher-menu" role="group" aria-label="Pilih bisnis" data-business-switcher-menu hidden></div>
         </div>
       </div>
       <nav class="main-nav" aria-label="Navigasi utama">
@@ -616,13 +629,13 @@ async function renderSchedulePage(profile) {
         <a class="nav-item" href="#admins" data-open-admins><i data-lucide="user-cog"></i><span>Admins</span></a>
         <a class="nav-item" href="#requests" data-open-requests><i data-lucide="file-text"></i><span>Pengajuan</span></a>
         <a class="nav-item" href="#attendance" data-open-attendance><i data-lucide="clock-3"></i><span>Tracking karyawan</span></a>
-        <a class="nav-item active" href="#schedules" data-open-schedules><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
+        <a class="nav-item active" href="#schedules" data-open-schedules aria-current="page"><i data-lucide="calendar-days"></i><span>Jadwal & shift</span></a>
         <a class="nav-item" href="#tasks" data-open-tasks><i data-lucide="clipboard-check"></i><span>Tugas</span></a>
         <a class="nav-item" href="#reports" data-open-reports><i data-lucide="file-bar-chart-2"></i><span>Laporan</span></a>
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
-        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
+        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="org-switch-menu" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" id="org-switch-menu" role="group" aria-label="Pilih organization" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
       <div class="sidebar-bottom">
@@ -690,7 +703,7 @@ async function renderAttendanceMapPage(profile) {
         ${profileIdentityMarkup(profile)}
         <div class="workspace-select">
           <span>WORKSPACE</span>
-          <button class="business-switcher" type="button" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label>Semua bisnis</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" data-business-switcher-menu hidden></div>
+          <button class="business-switcher" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="business-switcher-menu" data-business-switcher><span><i data-lucide="building-2"></i> <b data-business-switcher-label aria-live="polite">${escapeHtml(dashboardScopeLabel(profile))}</b></span><i data-lucide="chevron-down"></i></button><div class="business-switcher-menu" id="business-switcher-menu" role="group" aria-label="Pilih bisnis" data-business-switcher-menu hidden></div>
         </div>
       </div>
       <nav class="main-nav" aria-label="Navigasi utama">
@@ -708,7 +721,7 @@ async function renderAttendanceMapPage(profile) {
         <a class="nav-item" href="#daily-report" data-open-daily-report><i data-lucide="file-text"></i><span>Laporan harian</span></a>
         <a class="nav-item" href="#audit" data-open-audit><i data-lucide="shield-check"></i><span>Audit trail</span></a>
         <a class="nav-item" href="#announcements" data-open-announcements><i data-lucide="megaphone"></i><span>Pengumuman</span></a>
-        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" data-org-menu hidden></div></div>
+        <div class="org-switch-wrap"><button class="nav-item org-switch-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="org-switch-menu" data-org-switch><i data-lucide="building-2"></i><span data-org-label>Memuat organization...</span><i data-lucide="chevron-down"></i></button><div class="org-switch-menu" id="org-switch-menu" role="group" aria-label="Pilih organization" data-org-menu hidden></div></div>
         <a class="nav-item" href="#files" data-open-files><i data-lucide="folder-open"></i><span>File</span></a>
       </nav>
       <div class="sidebar-bottom">
@@ -769,6 +782,7 @@ async function wireOrganizationSwitcher(profile) {
   const menu = document.querySelector("[data-org-menu]");
   const label = document.querySelector("[data-org-label]");
   if (!button || !menu || !label) return;
+  const disclosure = wireDisclosure(button, menu);
 
   const load = async () => {
     const [organizations, current] = await Promise.all([
@@ -776,10 +790,16 @@ async function wireOrganizationSwitcher(profile) {
       getOrganization(profile.organizationId),
     ]);
     label.textContent = current?.name || "Organization";
-    menu.innerHTML = organizations.map((organization) => `<button type="button" data-org-id="${organization.id}" class="${organization.id === profile.organizationId ? "is-active" : ""}">${escapeHtml(organization.name || "Tanpa nama")}${organization.id === profile.organizationId ? " ✓" : ""}</button>`).join("") + `<button type="button" data-org-new>+ Buat organization baru</button>`;
+    menu.innerHTML = organizations.map((organization) => {
+      const active = organization.id === profile.organizationId;
+      return `<button type="button" data-org-id="${organization.id}" class="${active ? "is-active" : ""}"${active ? ' aria-current="true"' : ""}>${escapeHtml(organization.name || "Tanpa nama")}${active ? " ✓" : ""}</button>`;
+    }).join("") + `<button type="button" data-org-new>+ Buat organization baru</button>`;
 
     menu.querySelectorAll("[data-org-id]").forEach((option) => option.addEventListener("click", async () => {
-      if (option.dataset.orgId === profile.organizationId) { menu.hidden = true; return; }
+      if (option.dataset.orgId === profile.organizationId) {
+        disclosure.setOpen(false, { restoreFocus: true });
+        return;
+      }
       try {
         await switchOrganization(option.dataset.orgId);
         window.location.reload();
@@ -798,8 +818,6 @@ async function wireOrganizationSwitcher(profile) {
     });
   };
 
-  button.addEventListener("click", (event) => { event.stopPropagation(); menu.hidden = !menu.hidden; });
-  document.addEventListener("click", (event) => { if (!menu.contains(event.target) && event.target !== button) menu.hidden = true; });
   await load();
 }
 
@@ -1027,11 +1045,30 @@ function escapeHtml(value) {
 
 function buildChartPaths(series) {
   const step = 640 / Math.max(1, series.length - 1);
-  const points = series.map((item, index) => ({ x: Math.round(index * step), y: Math.round(210 - (Number(item.percent) || 0) * 1.9) }));
-  if (!points.length) return { line: "M0 210 L640 210", fill: "M0 210 L640 210 L0 210Z" };
-  const line = points.map((point, index) => `${index ? "L" : "M"}${point.x} ${point.y}`).join(" ");
-  const fill = `${line} L640 210 L0 210Z`;
-  return { line, fill };
+  const points = series.map((item, index) => {
+    const value = Number(item.percent);
+    const hasValue = item.percent !== null && item.percent !== undefined && Number.isFinite(value);
+    return { x: Math.round(index * step), y: hasValue ? Math.round(210 - value * 1.9) : null, hasValue };
+  });
+  if (!points.length) return { line: "M0 210 L640 210", fill: "M0 210 L640 210 L0 210Z", point: null };
+
+  const segments = [];
+  let current = [];
+  points.forEach((point) => {
+    if (!point.hasValue) {
+      if (current.length) segments.push(current);
+      current = [];
+      return;
+    }
+    current.push(point);
+  });
+  if (current.length) segments.push(current);
+
+  const draw = (segment) => segment.map((point, index) => `${index ? "L" : "M"}${point.x} ${point.y}`).join(" ");
+  const line = segments.map(draw).join(" ") || "M0 210 L640 210";
+  const fill = segments.map((segment) => `${draw(segment)} L${segment[segment.length - 1].x} 210 L${segment[0].x} 210 Z`).join(" ") || "M0 210 L640 210 L0 210Z";
+  const withValues = points.filter((point) => point.hasValue);
+  return { line, fill, point: withValues[withValues.length - 1] || null };
 }
 
 function applyDashboardData(viewModel) {
@@ -1041,43 +1078,66 @@ function applyDashboardData(viewModel) {
     if (element) element.textContent = value;
   };
   const metrics = viewModel.metrics;
-  setText("[data-dashboard-date]", formatDateLabel(viewModel.dateKey || selectedDateKey));
+  const dateKey = viewModel.dateKey || selectedDateKey;
+  const dateLabel = formatDateLabel(dateKey);
+  const viewingToday = dateKey === getLocalDateKey();
+  setText("[data-dashboard-date]", dateLabel);
   setText("[data-dashboard-eyebrow]", viewModel.generatedAt.toUpperCase());
+  setText("[data-metric-attendance-label]", viewingToday ? "KEHADIRAN HARI INI" : "KEHADIRAN");
   setText("[data-metric-attendance]", `${metrics.attendancePercent}%`);
   setText("[data-metric-attendance-foot]", `${metrics.attendanceHadir} orang hadir · ${metrics.late} terlambat · ${metrics.alpa} alpa${metrics.unscheduled ? ` · ${metrics.unscheduled} di luar jadwal` : ""}`);
+  setText("[data-metric-attendance-context]", viewingToday ? "data hari ini" : `data ${dateLabel}`);
   setText("[data-metric-people]", metrics.people);
   setText("[data-metric-people-foot]", `${metrics.businesses} bisnis`);
   setText("[data-metric-tasks]", metrics.runningTasks);
   setText("[data-metric-tasks-foot]", `${metrics.overdueTasks} terlambat`);
   setText("[data-metric-reviews]", metrics.pendingReviews);
-  setText("[data-metric-reviews-foot]", `${metrics.pendingRequests} pengajuan menunggu`);
+  setText("[data-metric-reviews-foot]", `${metrics.pendingReviews} laporan · ${metrics.pendingRequests} pengajuan`);
+  setText("[data-business-summary-label]", viewingToday ? "Ringkasan hari ini" : `Ringkasan ${dateLabel}`);
   setText("[data-quick-registrations]", `${metrics.pendingRegistrations} karyawan menunggu`);
   setText("[data-quick-reports]", `${metrics.pendingReviews} laporan perlu review`);
 
-  const average = viewModel.chartSeries.length
-    ? Math.round(viewModel.chartSeries.reduce((total, item) => total + (Number(item.percent) || 0), 0) / viewModel.chartSeries.length)
-    : 0;
-  setText("[data-chart-legend]", `${average}% rata-rata 7 hari`);
+  const average = averageChartPercent(viewModel.chartSeries);
+  setText("[data-chart-average]", average == null ? "—" : `${average}%`);
+  setText("[data-chart-average-label]", average == null ? "belum ada jadwal" : "rata-rata hari berjadwal");
   const paths = buildChartPaths(viewModel.chartSeries);
   const fill = document.querySelector("[data-chart-fill]");
   const line = document.querySelector("[data-chart-line]");
   if (fill) fill.setAttribute("d", paths.fill);
   if (line) line.setAttribute("d", paths.line);
+  const point = document.querySelector("[data-chart-point]");
+  if (point) {
+    if (paths.point) {
+      point.style.display = "";
+      point.setAttribute("cx", paths.point.x);
+      point.setAttribute("cy", paths.point.y);
+    } else {
+      point.style.display = "none";
+    }
+  }
+  const chartX = document.querySelector("[data-chart-x]");
+  if (chartX) chartX.innerHTML = viewModel.chartSeries.map((item) => `<span title="${escapeHtml(item.date)}">${escapeHtml(item.label)}</span>`).join("");
+  const chart = document.querySelector(".attendance-chart");
+  if (chart) {
+    const chartSummary = viewModel.chartSeries.map((item) => `${item.label} ${item.hasSchedule ? `${item.percent}%` : "tanpa jadwal"}`).join(", ");
+    chart.setAttribute("aria-label", `Grafik kehadiran ${dateLabel}: ${chartSummary}`);
+  }
 
-  const statusClass = (status) => (["approved", "done"].includes(status) ? "done" : ["review", "pending"].includes(status) ? "review" : "assigned");
   const businessColors = ["orange", "blue", "green", "purple"];
   const activeFilter = activityFilters.find((item) => item.value === activityFilter) || activityFilters[0];
   setText("[data-activity-filter-label]", activeFilter.label);
-  const visibleActivity = activityFilter === "all" ? viewModel.activity : viewModel.activity.filter((item) => statusClass(item.status) === activityFilter);
-  const healthRows = viewModel.businessHealth.map((business, index) => `<div class="business-row"><div class="business-icon ${businessColors[index % businessColors.length]}">${escapeHtml(business.name.charAt(0))}</div><div class="business-info"><strong>${escapeHtml(business.name)}</strong><span><i data-lucide="map-pin"></i> ${escapeHtml(business.city)} · ${business.people} people</span></div><div class="health-score"><b>${business.score}%</b><span class="${business.score < 75 ? "health-alert" : ""}">${escapeHtml(business.label)}</span></div></div>`).join("");
-  const activityRows = visibleActivity.map((item) => `<div class="activity-row"><div class="activity-event"><span class="event-icon ${statusClass(item.status)}"><i data-lucide="check"></i></span><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span></div></div><span class="person">Sistem</span><span class="time">${escapeHtml(item.time)}</span><span class="status-pill ${statusClass(item.status)}">${escapeHtml(item.status)}</span></div>`).join("");
+  const activityFilterButton = document.querySelector("[data-activity-filter]");
+  if (activityFilterButton) activityFilterButton.setAttribute("aria-label", `Filter aktivitas: ${activeFilter.label}. Klik untuk mengganti.`);
+  const visibleActivity = activityFilter === "all" ? viewModel.activity : viewModel.activity.filter((item) => item.statusGroup === activityFilter);
+  const healthRows = viewModel.businessHealth.map((business, index) => `<div class="business-row"><div class="business-icon ${businessColors[index % businessColors.length]}">${escapeHtml(business.name.charAt(0))}</div><div class="business-info"><strong>${escapeHtml(business.name)}</strong><span><i data-lucide="map-pin"></i> ${escapeHtml(business.city)} · ${business.people} karyawan</span></div><div class="health-score"><b>${business.score}%</b><span class="${business.score < 75 ? "health-alert" : ""}">${escapeHtml(business.label)}</span></div></div>`).join("");
+  const activityRows = visibleActivity.map((item) => `<div class="activity-row"><div class="activity-event"><span class="event-icon ${escapeHtml(item.statusTone)}"><i data-lucide="${escapeHtml(item.statusIcon)}"></i></span><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span></div></div><span class="person">${escapeHtml(item.actor)}</span><span class="time">${escapeHtml(item.time)}</span><span class="status-pill ${escapeHtml(item.statusTone)}">${escapeHtml(item.statusLabel)}</span></div>`).join("");
 
   const businessList = document.querySelector("[data-business-list]");
   if (businessList) businessList.innerHTML = healthRows || `<div class="role-empty-state"><strong>Belum ada bisnis aktif.</strong><span>Buat bisnis untuk melihat performa.</span></div>`;
   const activityList = document.querySelector("[data-activity-list]");
   if (activityList) activityList.innerHTML = activityRows
     ? `<div class="activity-header"><span>AKTIVITAS</span><span>OLEH</span><span>WAKTU</span><span>STATUS</span></div>${activityRows}`
-    : `<div class="role-empty-state"><strong>Tidak ada aktivitas ${activeFilter.label.toLowerCase()}.</strong><span>Coba pilih filter aktivitas lain.</span></div>`;
+    : `<div class="role-empty-state"><strong>Belum ada aktivitas.</strong><span>${activityFilter === "all" ? "Aktivitas terbaru akan muncul di sini." : `Tidak ada aktivitas dengan status ${escapeHtml(activeFilter.label.toLowerCase())}.`}</span></div>`;
   const adminDetail = document.querySelector("[data-admin-detail]");
   if (adminDetail) adminDetail.innerHTML = `<div class="role-empty-state"><strong>${metrics.businesses} bisnis terpantau.</strong><span>Hadir ${metrics.attendancePercent}%, ${metrics.runningTasks} tugas berjalan, ${metrics.pendingReviews} laporan perlu review.</span></div>${healthRows ? `<div class="business-list">${healthRows}</div>` : ""}`;
   renderDashboardIcons();
@@ -1107,11 +1167,155 @@ function renderUnknownRoleState(profile) {
   app.querySelector("[data-sign-out]").addEventListener("click", () => signOutUser());
 }
 
+function sidebarFocusables(sidebar) {
+  return [...sidebar.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => element.getClientRects().length && !element.closest("[hidden]"));
+}
+
 function wireDashboardChrome() {
-  document.querySelector("[data-sidebar-open]")?.addEventListener("click", () => document.querySelector("#sidebar").classList.add("open"));
-  document.querySelector("[data-sidebar-close]")?.addEventListener("click", () => document.querySelector("#sidebar").classList.remove("open"));
-  document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => document.querySelector("#sidebar").classList.remove("open")));
+  const sidebar = document.querySelector("#sidebar");
+  const trigger = document.querySelector("[data-sidebar-open]");
+  if (!sidebar) return;
+
+  const appShell = sidebar.closest(".app-shell") || document.body;
+  let scrim = appShell.querySelector("[data-sidebar-scrim]");
+  if (!scrim) {
+    scrim = document.createElement("button");
+    scrim.type = "button";
+    scrim.className = "sidebar-scrim";
+    scrim.dataset.sidebarScrim = "true";
+    scrim.tabIndex = -1;
+    scrim.setAttribute("aria-label", "Tutup menu");
+    scrim.hidden = true;
+    appShell.append(scrim);
+  }
+
+  const mobileQuery = window.matchMedia("(max-width: 720px)");
+  const isMobile = () => mobileQuery.matches;
+  let returnFocus = trigger;
+
+  const setOpen = (open, { moveFocus = false, restoreFocus = false } = {}) => {
+    sidebar.classList.toggle("open", open);
+    if (trigger) trigger.setAttribute("aria-expanded", String(open));
+    scrim.hidden = !open;
+
+    if (isMobile()) {
+      sidebar.toggleAttribute("inert", !open);
+      if (open) sidebar.removeAttribute("aria-hidden");
+      else sidebar.setAttribute("aria-hidden", "true");
+    } else {
+      sidebar.removeAttribute("inert");
+      sidebar.removeAttribute("aria-hidden");
+    }
+
+    if (open) {
+      returnFocus = document.activeElement;
+      if (moveFocus) {
+        requestAnimationFrame(() => {
+          (sidebar.querySelector("[data-sidebar-close]") || sidebarFocusables(sidebar)[0])?.focus();
+        });
+      }
+    } else if (restoreFocus) {
+      (returnFocus instanceof HTMLElement ? returnFocus : trigger)?.focus();
+    }
+  };
+
+  trigger?.addEventListener("click", () => {
+    setOpen(!sidebar.classList.contains("open"), { moveFocus: true });
+  });
+  document.querySelectorAll("[data-sidebar-close]").forEach((button) => {
+    button.addEventListener("click", () => setOpen(false, { restoreFocus: true }));
+  });
+  document.querySelectorAll("#sidebar .nav-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      if (isMobile()) setOpen(false, { restoreFocus: true });
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const open = sidebar.classList.contains("open");
+    if (!open) return;
+    if (event.key === "Escape") {
+      const openMenu = sidebar.querySelector(".business-switcher-menu:not([hidden]), .org-switch-menu:not([hidden])");
+      if (openMenu) return;
+      event.preventDefault();
+      setOpen(false, { restoreFocus: true });
+      return;
+    }
+    if (event.key !== "Tab" || !isMobile()) return;
+    const focusables = sidebarFocusables(sidebar);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!sidebar.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  const syncViewport = () => {
+    if (isMobile() && !sidebar.classList.contains("open")) {
+      sidebar.classList.remove("open");
+      sidebar.toggleAttribute("inert", true);
+      sidebar.setAttribute("aria-hidden", "true");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+      scrim.hidden = true;
+      return;
+    }
+    if (!isMobile()) {
+      sidebar.classList.remove("open");
+      sidebar.removeAttribute("inert");
+      sidebar.removeAttribute("aria-hidden");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+      scrim.hidden = true;
+    }
+  };
+  if (mobileQuery.addEventListener) mobileQuery.addEventListener("change", syncViewport);
+  else mobileQuery.addListener?.(syncViewport);
+  syncViewport();
+
   document.querySelector("[data-sign-out]")?.addEventListener("click", () => signOutUser());
+}
+
+function wireDisclosure(button, menu) {
+  if (!button || !menu) return { close: () => {} };
+  if (!menu.id) menu.id = `disclosure-${Math.random().toString(36).slice(2)}`;
+  button.setAttribute("aria-controls", menu.id);
+  button.setAttribute("aria-expanded", "false");
+
+  const setOpen = (open, { focusFirst = false, restoreFocus = false } = {}) => {
+    menu.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    if (open && focusFirst) {
+      requestAnimationFrame(() => {
+        const target = menu.querySelector('[aria-current="true"], button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+        target?.focus();
+      });
+    } else if (!open && restoreFocus) {
+      button.focus();
+    }
+  };
+
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setOpen(menu.hidden, { focusFirst: true });
+  });
+  document.addEventListener("click", (event) => {
+    if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || menu.hidden) return;
+    event.preventDefault();
+    setOpen(false, { restoreFocus: true });
+  });
+
+  return { setOpen };
 }
 
 function applyProfileIdentity(profile) {
@@ -1145,26 +1349,26 @@ function updateDashboardDateLabels(dateKey) {
   document.querySelectorAll("[data-dashboard-date]").forEach((element) => {
     element.textContent = formatDateLabel(dateKey);
   });
+  document.querySelectorAll(".date-filter").forEach((button) => {
+    button.setAttribute("aria-label", `Pilih tanggal data dashboard. Tanggal aktif ${formatDateLabel(dateKey)}.`);
+  });
 }
 
 function wireDateFilters(profile, onDateChange) {
   document.querySelectorAll(".date-filter").forEach((button) => {
-    if (button.querySelector("[data-dashboard-date-input]")) return;
+    if (button.parentElement?.querySelector("[data-dashboard-date-input]")) return;
     const input = document.createElement("input");
     input.type = "date";
     input.value = selectedDateKey || getLocalDateKey();
-    input.hidden = true;
+    input.id = `dashboard-date-${Math.random().toString(36).slice(2)}`;
+    input.className = "date-filter-input";
+    input.tabIndex = -1;
     input.dataset.dashboardDateInput = "true";
     input.setAttribute("aria-label", "Pilih tanggal data dashboard");
-    input.style.position = "absolute";
-    input.style.width = "1px";
-    input.style.height = "1px";
-    input.style.opacity = "0";
-    input.style.pointerEvents = "none";
-    button.append(input);
-    button.addEventListener("click", (event) => {
-      if (event.target === input) return;
-      input.hidden = false;
+    button.after(input);
+    button.setAttribute("aria-controls", input.id);
+    updateDashboardDateLabels(input.value);
+    button.addEventListener("click", () => {
       try {
         input.showPicker();
       } catch {
@@ -1174,7 +1378,6 @@ function wireDateFilters(profile, onDateChange) {
     input.addEventListener("change", () => {
       if (!input.value) return;
       selectedDateKey = input.value;
-      input.hidden = true;
       updateDashboardDateLabels(selectedDateKey);
       onDateChange?.(selectedDateKey);
     });
@@ -1196,23 +1399,40 @@ async function wireBusinessSwitcher(profile, onScopeChange) {
   const menu = document.querySelector("[data-business-switcher-menu]");
   const label = document.querySelector("[data-business-switcher-label]");
   if (!button || !menu || !label) return;
+  const disclosure = wireDisclosure(button, menu);
+  const defaultLabel = profile.role === "admin" ? "Bisnis ditugaskan" : "Semua bisnis";
+  const applyScope = (business) => {
+    const name = business?.name || "";
+    profile.selectedBusinessName = name || null;
+    label.textContent = name || defaultLabel;
+    menu.querySelectorAll("[data-business-scope]").forEach((option) => {
+      const selected = (option.dataset.businessScope || null) === (profile.selectedBusinessId || null);
+      option.classList.toggle("is-active", selected);
+      if (selected) option.setAttribute("aria-current", "true");
+      else option.removeAttribute("aria-current");
+    });
+    const breadcrumb = document.querySelector(".breadcrumb strong");
+    if (breadcrumb && (business || profile.role === "owner")) breadcrumb.textContent = name || "Overview";
+    const scopeCopy = document.querySelector("[data-dashboard-scope]");
+    if (scopeCopy) {
+      if (business) scopeCopy.textContent = `Ringkasan operasional ${name} dalam satu pandangan.`;
+      else if (profile.role === "owner") scopeCopy.textContent = "Semua yang perlu Anda tahu tentang seluruh operasional hari ini, dalam satu pandangan.";
+    }
+  };
   try {
     const businesses = await listBusinessesForOrganization(profile.organizationId);
     const activeBusinesses = businesses.filter((business) => business.status !== "inactive");
-    menu.innerHTML = `<button type="button" data-business-scope="">All businesses<span>Ringkasan seluruh organization</span></button>${activeBusinesses.map((business) => `<button type="button" data-business-scope="${business.id}">${escapeHtml(business.name)}<span>${escapeHtml(business.city || "Kota belum diatur")}</span></button>`).join("")}`;
-    button.addEventListener("click", (event) => { event.stopPropagation(); menu.hidden = !menu.hidden; });
+    menu.innerHTML = `<button type="button" data-business-scope="">Semua bisnis<span>Ringkasan seluruh organization</span></button>${activeBusinesses.map((business) => `<button type="button" data-business-scope="${business.id}">${escapeHtml(business.name)}<span>${escapeHtml(business.city || "Kota belum diatur")}</span></button>`).join("")}`;
+    const selectedBusiness = activeBusinesses.find((business) => business.id === profile.selectedBusinessId);
+    if (selectedBusiness || !profile.selectedBusinessId) applyScope(selectedBusiness || null);
+    else label.textContent = profile.selectedBusinessName || "Bisnis terpilih";
     menu.querySelectorAll("[data-business-scope]").forEach((option) => option.addEventListener("click", () => {
       const business = activeBusinesses.find((item) => item.id === option.dataset.businessScope);
-      label.textContent = business?.name || "Semua bisnis";
-      const breadcrumb = document.querySelector(".breadcrumb strong");
-      if (breadcrumb) breadcrumb.textContent = business?.name || "Overview";
-      const scopeCopy = document.querySelector("[data-dashboard-scope]");
-      if (scopeCopy) scopeCopy.textContent = business ? `Ringkasan operasional ${business.name} dalam satu pandangan.` : "Semua yang perlu Anda tahu tentang seluruh operasional hari ini, dalam satu pandangan.";
       profile.selectedBusinessId = option.dataset.businessScope || null;
-      menu.hidden = true;
+      applyScope(business || null);
+      disclosure.setOpen(false, { restoreFocus: true });
       if (typeof onScopeChange === "function") onScopeChange();
     }));
-    document.addEventListener("click", (event) => { if (!menu.contains(event.target) && event.target !== button) menu.hidden = true; });
   } catch (error) {
     menu.innerHTML = `<span class="business-switcher-error">${escapeHtml(error.message)}</span>`;
   }

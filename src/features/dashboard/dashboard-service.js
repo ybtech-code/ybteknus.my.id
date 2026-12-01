@@ -23,6 +23,35 @@ import { canAny, canManageBusinessPermission, reviewableBusinessIds } from "../p
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LATE_STATUSES = new Set(["terlambat", "terlambat dan pulang lebih awal"]);
 const PRESENT_STATUSES = new Set(["hadir", "tercatat", "terlambat", "pulang lebih awal", "terlambat dan pulang lebih awal"]);
+const ACTIVITY_STATUS_META = Object.freeze({
+  assigned: { label: "Ditugaskan", group: "assigned", tone: "assigned", icon: "circle-dashed" },
+  submitted: { label: "Menunggu review", group: "review", tone: "review", icon: "alert-circle" },
+  pending: { label: "Menunggu", group: "review", tone: "review", icon: "alert-circle" },
+  review: { label: "Perlu review", group: "review", tone: "review", icon: "alert-circle" },
+  approved: { label: "Disetujui", group: "done", tone: "done", icon: "check" },
+  rejected: { label: "Ditolak", group: "done", tone: "rejected", icon: "x" },
+  done: { label: "Selesai", group: "done", tone: "done", icon: "check" },
+  "in-progress": { label: "Dikerjakan", group: "assigned", tone: "assigned", icon: "circle-dashed" },
+  revision: { label: "Revisi", group: "review", tone: "review", icon: "alert-circle" },
+});
+
+function activityStatusMeta(status) {
+  return ACTIVITY_STATUS_META[status] || {
+    label: status ? String(status) : "Tidak diketahui",
+    group: "assigned",
+    tone: "assigned",
+    icon: "circle-dashed",
+  };
+}
+
+function buildActorNames(employees, profile) {
+  const names = new Map();
+  (employees || []).forEach((employee) => {
+    names.set(employee.id || employee.uid, employee.displayName || employee.email || "Karyawan");
+  });
+  if (profile?.uid) names.set(profile.uid, profile.displayName || profile.email || "Anda");
+  return names;
+}
 
 export function toDateKey(date) {
   return getDateKey(date);
@@ -100,7 +129,7 @@ function countTasks(tasks, reports, today) {
   };
 }
 
-function buildChartSeries(attendanceEvents, schedules, today) {
+export function buildChartSeries(attendanceEvents, schedules, today) {
   const expectedByDate = new Map();
   schedules.forEach((schedule) => {
     if (!isScheduleEffective(schedule, schedule.date)) return;
@@ -115,15 +144,27 @@ function buildChartSeries(attendanceEvents, schedules, today) {
     const expected = expectedByDate.get(date) || new Set();
     const summary = countAttendance(events, expected);
     const parsed = new Date(`${date}T12:00:00`);
-    days.push({ date, percent: summary.percent, label: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][parsed.getDay()] });
+    const hasSchedule = expected.size > 0;
+    days.push({
+      date,
+      percent: hasSchedule ? summary.percent : null,
+      label: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][parsed.getDay()],
+      expected: expected.size,
+      hasSchedule,
+    });
   }
   return days;
 }
 
+export function averageChartPercent(series = []) {
+  const values = (series || []).map((item) => item.percent).filter((value) => Number.isFinite(value));
+  return values.length ? Math.round(values.reduce((total, value) => total + value, 0) / values.length) : null;
+}
+
 function healthLabel(score) {
-  if (score >= 90) return "Excellent";
-  if (score >= 75) return "On track";
-  return "Needs care";
+  if (score >= 90) return "Sangat baik";
+  if (score >= 75) return "Sesuai target";
+  return "Perlu perhatian";
 }
 
 function buildBusinessHealth(businesses, employees, attendanceEvents, schedules, tasks, today) {
@@ -156,40 +197,87 @@ function buildBusinessHealth(businesses, employees, attendanceEvents, schedules,
   });
 }
 
-function buildRecentActivity({ tasks, reports, requests, registrations, businesses, limit = 4 }) {
+export function buildRecentActivity({ tasks, reports, requests, registrations, businesses, actorNames = new Map(), limit = 4 }) {
   const businessNames = new Map(businesses.map((business) => [business.id, business.name]));
   const entries = [];
-  const push = (item, title, detail, status, timestamp) => {
+  const actorFor = (userId, fallback) => actorNames.get(userId) || fallback || "Tidak diketahui";
+  const push = (item, title, detail, status, timestamp, actor) => {
     const time = toMillis(timestamp);
     if (!time) return;
-    entries.push({ title, detail, status, time, businessId: item.businessId });
+    const meta = activityStatusMeta(status);
+    entries.push({
+      title,
+      detail,
+      status,
+      statusLabel: meta.label,
+      statusGroup: meta.group,
+      statusTone: meta.tone,
+      statusIcon: meta.icon,
+      actor,
+      time,
+      businessId: item.businessId,
+    });
   };
 
-  tasks.forEach((task) => push(task, "Tugas baru dibuat", task.title || "Tugas", "assigned", task.createdAt));
-  reports.forEach((report) => push(report, "Laporan tugas dikirim", report.description || "Laporan", "submitted", report.createdAt));
+  tasks.forEach((task) => push(
+    task,
+    "Tugas baru dibuat",
+    task.title || "Tugas",
+    "assigned",
+    task.createdAt,
+    actorFor(task.createdBy || task.assignedBy, "Pembuat tugas"),
+  ));
+  reports.forEach((report) => push(
+    report,
+    "Laporan tugas dikirim",
+    report.description || "Laporan",
+    "submitted",
+    report.createdAt,
+    actorFor(report.userId, "Karyawan"),
+  ));
   requests.forEach((request) => {
     const labels = { leave: "Pengajuan izin/cuti", "attendance-correction": "Pengajuan koreksi", overtime: "Pengajuan lembur", offsite: "Pengajuan absensi luar lokasi" };
-    push(request, labels[request.type] || "Pengajuan baru", request.reason || request.type || "", request.status || "pending", request.createdAt);
+    push(
+      request,
+      labels[request.type] || "Pengajuan baru",
+      request.reason || request.type || "",
+      request.status || "pending",
+      request.createdAt,
+      actorFor(request.userId, "Karyawan"),
+    );
   });
-  registrations.forEach((registration) => push(registration, "Registrasi karyawan baru", registration.name || registration.email || "", "review", registration.createdAt));
+  registrations.forEach((registration) => push(
+    registration,
+    "Registrasi karyawan baru",
+    registration.name || registration.email || "",
+    "review",
+    registration.createdAt,
+    registration.name || registration.email || "Pendaftar",
+  ));
 
   return entries
     .sort((a, b) => b.time - a.time)
     .slice(0, limit)
-    .map(({ title, detail, status, time, businessId }) => ({
+    .map(({ title, detail, status, statusLabel, statusGroup, statusTone, statusIcon, actor, time, businessId }) => ({
       title,
       detail: businessNames.get(businessId) ? `${detail} · ${businessNames.get(businessId)}` : detail,
       time: formatInAppZone(time, { hour: "2-digit", minute: "2-digit" }),
       status,
+      statusLabel,
+      statusGroup,
+      statusTone,
+      statusIcon,
+      actor,
     }));
 }
 
-function buildViewModel({ businesses, employees, attendanceToday, attendanceWeek, schedulesToday, schedulesWeek, registrations, requests, tasks, reports, today }) {
+export function buildViewModel({ businesses, employees, attendanceToday, attendanceWeek, schedulesToday, schedulesWeek, registrations, requests, tasks, reports, today, actorNames = new Map() }) {
   const expectedToday = new Set(schedulesToday.filter((schedule) => isScheduleEffective(schedule, today)).map((schedule) => schedule.userId));
   const attendance = countAttendance(attendanceToday, expectedToday);
   const taskSummary = countTasks(tasks, reports, today);
   const pendingRequests = requests.filter((request) => request.status === "pending");
   const pendingRegistrations = registrations.length;
+  const activeEmployees = employees.filter((employee) => employee.status === "active");
 
   return {
     dateKey: today,
@@ -200,7 +288,7 @@ function buildViewModel({ businesses, employees, attendanceToday, attendanceWeek
       late: attendance.late,
       alpa: attendance.alpa,
       unscheduled: attendance.unscheduled,
-      people: employees.length,
+      people: activeEmployees.length,
       businesses: businesses.filter((business) => business.status !== "inactive").length,
       runningTasks: taskSummary.running,
       overdueTasks: taskSummary.overdue,
@@ -209,8 +297,8 @@ function buildViewModel({ businesses, employees, attendanceToday, attendanceWeek
       pendingRequests: pendingRequests.length,
     },
     chartSeries: buildChartSeries(attendanceWeek, schedulesWeek, today),
-    businessHealth: buildBusinessHealth(businesses, employees, attendanceToday, schedulesToday, tasks, today),
-    activity: buildRecentActivity({ tasks, reports, requests, registrations, businesses }),
+    businessHealth: buildBusinessHealth(businesses, activeEmployees, attendanceToday, schedulesToday, tasks, today),
+    activity: buildRecentActivity({ tasks, reports, requests, registrations, businesses, actorNames }),
     quickActions: { registrations: pendingRegistrations, reports: taskSummary.pendingReviews },
   };
 }
@@ -253,6 +341,7 @@ export async function loadOwnerDashboardData(profile, dateKey) {
     tasks: tasks.filter(inScope),
     reports: reports.filter(inScope),
     today,
+    actorNames: buildActorNames(scopedEmployees, profile),
   });
 }
 
@@ -310,5 +399,6 @@ export async function loadAdminDashboardData(profile, dateKey) {
     tasks,
     reports,
     today,
+    actorNames: buildActorNames(employees, profile),
   });
 }

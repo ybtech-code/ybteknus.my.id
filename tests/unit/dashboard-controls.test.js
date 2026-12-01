@@ -29,6 +29,16 @@ describe("dashboard control wiring", () => {
     expect(main).toContain("function wireDateFilters(");
   });
 
+  it("keeps owner dashboard labels tied to the selected date and business scope", () => {
+    expect(main).toContain("data-metric-attendance-label");
+    expect(main).toContain("data-metric-attendance-context");
+    expect(main).toContain("data-business-summary-label");
+    expect(main).toContain("data-chart-x");
+    expect(main).toContain("data-chart-point");
+    expect(main).toContain("dashboardScopeCopy(profile, roleView.subtitle)");
+    expect(main).not.toContain('peopleValue: "48"');
+  });
+
   it("points employee schedule link to an existing target", () => {
     expect(main).toContain('href="#employee-schedule"');
     expect(main).toContain('id="employee-schedule"');
