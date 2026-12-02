@@ -544,6 +544,12 @@ body.task-drawer-open { overflow: hidden; }
 .schedule-date strong { color: #263538; font-size: 11px; white-space: nowrap; }
 .schedule-date span { color: #899392; font-size: 9px; white-space: nowrap; }
 .schedule-panel .schedule-row .shift-actions { grid-column: 1 / -1; }
+.schedule-employee-panel { grid-column: 1 / -1; }
+.schedule-employee-panel .schedule-scope { max-width: 320px; }
+.schedule-summary-group + .schedule-summary-group { margin-top: 14px; border-top: 1px solid #e9ede6; padding-top: 12px; }
+.schedule-summary-head { margin-top: 0; }
+.schedule-summary-head h3 { font-size: 13px; }
+.schedule-summary-head span { color: #526c15; background: #dfeab7; padding: 3px 7px; font-size: 9px; white-space: nowrap; }
 .schedule-drawer-scrim { position: fixed; inset: 0; z-index: 55; background: rgba(24,34,37,.45); }
 .schedule-drawer-scrim[hidden] { display: none; }
 .schedule-drawer { position: fixed; top: 0; right: 0; z-index: 60; width: min(480px, 100vw); height: 100vh; overflow: auto; background: #f4f6f1; padding: 24px; box-shadow: -20px 0 60px rgba(24,34,37,.22); }
@@ -563,6 +569,7 @@ body.schedule-drawer-open { overflow: hidden; }
   .schedule-panel { padding: 14px; }
   .schedule-panel-tools { flex-direction: column; align-items: stretch; }
   .schedule-scope { min-width: 0; }
+  .schedule-employee-panel .schedule-scope { max-width: none; }
   .schedule-drawer { width: 100vw; padding: 20px; }
   .schedule-panel .schedule-row { grid-template-columns: 1fr; }
   .schedule-panel .schedule-row .shift-actions { grid-column: 1; }

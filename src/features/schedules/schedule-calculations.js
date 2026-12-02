@@ -79,6 +79,23 @@ export function groupEmployeeSchedules({ schedules = [], from = "" } = {}) {
   };
 }
 
+export function groupSchedulesByEmployee({ schedules = [], employees = [], employeeId = "" } = {}) {
+  const names = new Map((employees || []).map((employee) => [employee.id, employee.displayName || employee.email || "Tanpa nama"]));
+  const groups = new Map();
+  (schedules || []).forEach((schedule) => {
+    if (!schedule || (employeeId && schedule.userId !== employeeId)) return;
+    const userId = schedule.userId || "";
+    if (!groups.has(userId)) groups.set(userId, { userId, label: names.get(userId) || userId || "Tanpa karyawan", schedules: [] });
+    groups.get(userId).schedules.push(schedule);
+  });
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      schedules: [...group.schedules].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "id"));
+}
+
 export function isScheduleEffective(schedule, date) {
   if (!schedule || schedule.status === "cancelled") return false;
   if (!date || !schedule.date || schedule.date !== date) return false;

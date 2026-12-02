@@ -13,7 +13,7 @@ import { NOTIFICATION_TYPES, notifySafe } from "../notifications/notification-se
 import { getDateKey } from "../../lib/utils/time.js";
 import { escapeHtml, setBusy, updateBusyLabel } from "../../lib/utils/html.js";
 import { canManageBusinessPermission } from "../permissions/permission-service.js";
-import { dateSpanDays, eachScheduleDate } from "./schedule-calculations.js";
+import { dateSpanDays, eachScheduleDate, groupSchedulesByEmployee } from "./schedule-calculations.js";
 
 const WEEKDAY_VALUES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const WEEKDAY_LABELS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -90,6 +90,11 @@ function schedulePageMarkup() {
         <div class="schedule-panel-tools"><label class="schedule-scope"><span>Bisnis</span><select id="assign-business" required><option value="">Memuat bisnis...</option></select></label><button class="secondary-button" type="button" data-schedule-open-assignment>Tetapkan jadwal</button></div>
         <div class="schedule-list"><p class="shift-empty">Pilih bisnis untuk melihat jadwal.</p></div>
       </section>
+      <section class="schedule-panel schedule-employee-panel">
+        <div class="schedule-panel-head"><div><h2>Jadwal per karyawan</h2><p>Lihat semua jadwal yang sudah ditetapkan untuk satu karyawan.</p></div><span class="schedule-employee-count">0</span></div>
+        <div class="schedule-panel-tools"><label class="schedule-scope"><span>Karyawan</span><select id="schedule-employee-filter"><option value="">Semua karyawan</option></select></label></div>
+        <div class="schedule-list" data-schedule-summary-list><p class="shift-empty">Pilih bisnis untuk melihat jadwal.</p></div>
+      </section>
     </div>
     <div class="schedule-drawer-scrim" data-schedule-drawer-scrim hidden></div>
     <aside class="schedule-drawer" data-schedule-shift-drawer hidden>
@@ -128,7 +133,9 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
   let currentShifts = [];
   let assignmentShifts = [];
   let currentSchedules = [];
+  let currentEmployees = [];
   let employeeNames = new Map();
+  let scheduleEmployeeId = "";
   let editingShiftId = null;
   let editingScheduleId = null;
   let onKeydown = null;
@@ -153,6 +160,9 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
   const businessSelect = overlay.querySelector("#shift-business");
   const assignmentBusinessSelect = overlay.querySelector("#assign-business");
   const employeeList = overlay.querySelector("#assign-employees");
+  const employeeFilter = overlay.querySelector("#schedule-employee-filter");
+  const scheduleSummaryList = overlay.querySelector("[data-schedule-summary-list]");
+  const scheduleEmployeeCount = overlay.querySelector(".schedule-employee-count");
   const shiftSelect = overlay.querySelector("#assign-shift");
   const fromInput = overlay.querySelector("#assign-from");
   const toInput = overlay.querySelector("#assign-to");
@@ -305,6 +315,36 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
     }
   };
 
+  const scheduleRowMarkup = (schedule) => {
+    const shift = assignmentShifts.find((item) => item.id === schedule.shiftId);
+    const status = schedule.status || "active";
+    const effective = schedule.effectiveFrom || schedule.date;
+    return `<div class="shift-row schedule-row">
+      <div class="schedule-date"><strong>${escapeHtml(scheduleDateLabel(schedule.date))}</strong><span>Berlaku ${escapeHtml(scheduleDateLabel(effective))}</span></div>
+      <div class="schedule-row-main"><strong>${escapeHtml(employeeNames.get(schedule.userId) || schedule.userId)}</strong><span>${escapeHtml(shift?.name || "Shift tidak ditemukan")} · ${escapeHtml(shift ? `${shift.startTime}–${shift.endTime}` : "-")}</span></div>
+      <b class="schedule-status ${status === "active" ? "" : "is-cancelled"}">${status === "active" ? "Aktif" : "Dibatalkan"}</b>
+      <div class="shift-actions"><button class="secondary-button" type="button" data-schedule-edit="${schedule.id}">Edit</button><button class="reject-registration" type="button" data-schedule-delete="${schedule.id}">Hapus</button></div>
+    </div>`;
+  };
+
+  const renderScheduleSummary = () => {
+    if (!scheduleSummaryList) return;
+    if (!assignmentBusinessId) {
+      if (scheduleEmployeeCount) scheduleEmployeeCount.textContent = "0";
+      scheduleSummaryList.innerHTML = `<p class="shift-empty">Pilih bisnis terlebih dahulu.</p>`;
+      return;
+    }
+    const groups = groupSchedulesByEmployee({ schedules: currentSchedules, employees: currentEmployees, employeeId: scheduleEmployeeId });
+    const total = groups.reduce((amount, group) => amount + group.schedules.length, 0);
+    if (scheduleEmployeeCount) scheduleEmployeeCount.textContent = String(total);
+    scheduleSummaryList.innerHTML = groups.length
+      ? groups.map((group) => `<div class="schedule-summary-group">
+          <div class="shift-list-head schedule-summary-head"><h3>${escapeHtml(group.label)}</h3><span>${group.schedules.length} jadwal</span></div>
+          ${group.schedules.map(scheduleRowMarkup).join("")}
+        </div>`).join("")
+      : `<p class="shift-empty">${scheduleEmployeeId ? "Karyawan ini belum memiliki jadwal." : "Belum ada jadwal untuk bisnis ini."}</p>`;
+  };
+
   const loadAssignmentData = async () => {
     try {
       const [shifts, schedules, employees] = assignmentBusinessId
@@ -316,20 +356,11 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
         : [[], [], []];
       assignmentShifts = shifts;
       currentSchedules = schedules;
+      currentEmployees = employees;
       employeeNames = new Map(employees.map((employee) => [employee.id, employee.displayName || employee.email || "Tanpa nama"]));
       scheduleCount.textContent = currentSchedules.length;
       scheduleList.innerHTML = currentSchedules.length
-        ? [...currentSchedules].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((schedule) => {
-            const shift = assignmentShifts.find((item) => item.id === schedule.shiftId);
-            const status = schedule.status || "active";
-            const effective = schedule.effectiveFrom || schedule.date;
-            return `<div class="shift-row schedule-row">
-              <div class="schedule-date"><strong>${escapeHtml(scheduleDateLabel(schedule.date))}</strong><span>Berlaku ${escapeHtml(scheduleDateLabel(effective))}</span></div>
-              <div class="schedule-row-main"><strong>${escapeHtml(employeeNames.get(schedule.userId) || schedule.userId)}</strong><span>${escapeHtml(shift?.name || "Shift tidak ditemukan")} · ${escapeHtml(shift ? `${shift.startTime}–${shift.endTime}` : "-")}</span></div>
-              <b class="schedule-status ${status === "active" ? "" : "is-cancelled"}">${status === "active" ? "Aktif" : "Dibatalkan"}</b>
-              <div class="shift-actions"><button class="secondary-button" type="button" data-schedule-edit="${schedule.id}">Edit</button><button class="reject-registration" type="button" data-schedule-delete="${schedule.id}">Hapus</button></div>
-            </div>`;
-          }).join("")
+        ? [...currentSchedules].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(scheduleRowMarkup).join("")
         : `<p class="shift-empty">${assignmentBusinessId ? "Belum ada jadwal untuk bisnis ini." : "Pilih bisnis terlebih dahulu."}</p>`;
       shiftSelect.innerHTML = shiftOptions(assignmentShifts);
       scheduleEditShift.innerHTML = shiftOptions(assignmentShifts);
@@ -343,9 +374,18 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
       employeeList.innerHTML = employees.length
         ? employees.map((employee) => `<label class="task-assignee-option"><input type="checkbox" value="${employee.id}" data-assign-employee="${employee.id}" /><span>${escapeHtml(employee.displayName || employee.email || "Tanpa nama")}</span></label>`).join("")
         : `<p class="task-empty">${assignmentBusinessId ? "Belum ada karyawan pada bisnis ini." : "Pilih bisnis terlebih dahulu."}</p>`;
+      if (employeeFilter) {
+        const scheduleTotals = new Map();
+        currentSchedules.forEach((schedule) => scheduleTotals.set(schedule.userId, (scheduleTotals.get(schedule.userId) || 0) + 1));
+        if (scheduleEmployeeId && !employees.some((employee) => employee.id === scheduleEmployeeId)) scheduleEmployeeId = "";
+        employeeFilter.innerHTML = `<option value="">Semua karyawan</option>${employees.map((employee) => `<option value="${employee.id}">${escapeHtml(employee.displayName || employee.email || "Tanpa nama")} · ${scheduleTotals.get(employee.id) || 0} jadwal</option>`).join("")}`;
+        employeeFilter.value = scheduleEmployeeId;
+      }
+      renderScheduleSummary();
       updateRangePreview();
     } catch (error) {
       scheduleList.innerHTML = `<p class="shift-error">${escapeHtml(error.message)}</p>`;
+      if (scheduleSummaryList) scheduleSummaryList.innerHTML = `<p class="shift-error">${escapeHtml(error.message)}</p>`;
     }
   };
 
@@ -361,9 +401,15 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
   });
   assignmentBusinessSelect.addEventListener("change", () => {
     assignmentBusinessId = assignmentBusinessSelect.value || "";
+    scheduleEmployeeId = "";
+    if (employeeFilter) employeeFilter.value = "";
     employeeList.querySelectorAll("[data-assign-employee]").forEach((input) => { input.checked = false; });
     hideScheduleEditor();
     loadAssignmentData();
+  });
+  employeeFilter?.addEventListener("change", () => {
+    scheduleEmployeeId = employeeFilter.value || "";
+    renderScheduleSummary();
   });
   shiftCancel.addEventListener("click", resetShiftForm);
   overlay.querySelector("[data-schedule-cancel]").addEventListener("click", hideScheduleEditor);
@@ -526,7 +572,7 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
     finally { restore(); }
   });
 
-  scheduleList.addEventListener("click", async (event) => {
+  const handleScheduleListClick = async (event) => {
     const editButton = event.target.closest("[data-schedule-edit]");
     const deleteButton = event.target.closest("[data-schedule-delete]");
     if (editButton) {
@@ -555,6 +601,8 @@ export async function openScheduleManager({ profile, onClose, mount = null, page
       } catch (deleteError) { scheduleEditor.querySelector(".schedule-error").textContent = deleteError.message; setPageMessage(deleteError.message, true); }
       finally { restore(); }
     }
-  });
+  };
+  scheduleList.addEventListener("click", handleScheduleListClick);
+  scheduleSummaryList?.addEventListener("click", handleScheduleListClick);
   return { close };
 }

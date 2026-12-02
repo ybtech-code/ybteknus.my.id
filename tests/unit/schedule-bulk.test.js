@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { dateSpanDays, eachScheduleDate, groupEmployeeSchedules, isScheduleEffective, pickActiveSchedule, weekdayKey } from "../../src/features/schedules/schedule-calculations.js";
+import { dateSpanDays, eachScheduleDate, groupEmployeeSchedules, groupSchedulesByEmployee, isScheduleEffective, pickActiveSchedule, weekdayKey } from "../../src/features/schedules/schedule-calculations.js";
 import { isValidDateKey } from "../../src/features/schedules/schedule-service.js";
 
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
@@ -44,6 +44,48 @@ describe("schedule date range", () => {
     expect(eachScheduleDate({ from: "2026-11-23", to: "2026-11-29", weekdays: ["monday", "wednesday", "friday"] }))
       .toEqual(["2026-11-23", "2026-11-25", "2026-11-27"]);
     expect(eachScheduleDate({ from: "2026-01-01", to: "2026-02-05", weekdays: ["monday"] })).toEqual([]);
+  });
+});
+
+describe("owner schedule summary by employee", () => {
+  it("groups schedules per employee with names and counts", () => {
+    const groups = groupSchedulesByEmployee({
+      employees: [{ id: "u1", displayName: "Budi" }, { id: "u2", email: "sari@example.com" }],
+      schedules: [
+        { id: "s1", userId: "u1", date: "2026-12-01", status: "active" },
+        { id: "s2", userId: "u2", date: "2026-12-02", status: "cancelled" },
+        { id: "s3", userId: "u1", date: "2026-12-03", status: "active" },
+      ],
+    });
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ userId: "u1", label: "Budi" });
+    expect(groups[0].schedules.map((schedule) => schedule.id)).toEqual(["s3", "s1"]);
+    expect(groups[1]).toMatchObject({ userId: "u2", label: "sari@example.com" });
+    expect(groups[1].schedules).toHaveLength(1);
+  });
+
+  it("filters the summary to one employee", () => {
+    const groups = groupSchedulesByEmployee({
+      employees: [{ id: "u1", displayName: "Budi" }, { id: "u2", displayName: "Sari" }],
+      schedules: [
+        { id: "s1", userId: "u1", date: "2026-12-01" },
+        { id: "s2", userId: "u2", date: "2026-12-02" },
+      ],
+      employeeId: "u2",
+    });
+    expect(groups).toHaveLength(1);
+    expect(groups[0].label).toBe("Sari");
+  });
+
+  it("wires an employee filter and grouped summary into the owner page", () => {
+    expect(view).toContain("Jadwal per karyawan");
+    expect(view).toContain('id="schedule-employee-filter"');
+    expect(view).toContain("data-schedule-summary-list");
+    expect(view).toContain("groupSchedulesByEmployee(");
+    expect(view).toContain("renderScheduleSummary()");
+    expect(view).toContain('employeeFilter?.addEventListener("change"');
+    expect(view).toContain("scheduleSummaryList?.addEventListener(\"click\", handleScheduleListClick)");
+    expect(css).toContain(".schedule-employee-panel { grid-column: 1 / -1; }");
   });
 });
 
